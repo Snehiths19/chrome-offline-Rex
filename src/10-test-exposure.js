@@ -15,6 +15,9 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.getBackgroundColor = getBackgroundColor;
   global.PALETTES = PALETTES;
   global.palette = palette;
+  global.ERAS = ERAS;
+  global.ERA_FADE = ERA_FADE;
+  global.eraAt = eraAt;
   global.daylight = daylight;
   global.sunPaint = sunPaint;
   global.cloudPaintColor = cloudPaintColor;

@@ -70,7 +70,7 @@ describe('Day/Night Cycle', () => {
       '#8d8d97',
       'Score 350 (t=0.5) should produce midpoint color #8d8d97'
     );
-    assertEquals(skyIn(MODES.UPDATED, 350), '#8c898c', 'Updated is halfway from its sky to night');
+    assertEquals(skyIn(MODES.UPDATED, 350), '#8c858c', 'Updated is halfway from its sky to night');
   });
 
   it('returns the day sky at DAY_NIGHT_START (score 300, t=0 boundary)', () => {
@@ -81,7 +81,7 @@ describe('Day/Night Cycle', () => {
     );
     assertEquals(
       skyIn(MODES.UPDATED, 300),
-      PALETTES.desert.sky,
+      PALETTES.canyon.sky,
       'Updated has not left its day sky'
     );
   });
@@ -1073,7 +1073,7 @@ describe('Dino animation in WAITING state (polish pass)', () => {
 describe('Hill colour interpolation (polish pass)', () => {
   it('returns HILL_COLOR_DAY below DAY_NIGHT_START', () => {
     assertEquals(getHillColor(0), PALETTES.desert.hill, 'score 0 → day colour');
-    assertEquals(getHillColor(299), PALETTES.desert.hill, 'score 299 → day colour');
+    assertEquals(getHillColor(299), PALETTES.canyon.hill, 'score 299 → its era day colour');
   });
 
   it('returns HILL_COLOR_NIGHT at or above DAY_NIGHT_END', () => {
@@ -1125,7 +1125,7 @@ describe('Soft day hills', () => {
       assertEquals(getHillColor(0), PALETTES.desert.hill, 'opening run is the day fill');
       assertEquals(
         getHillColor(GAME_CONFIG.DAY_NIGHT_START - 1),
-        PALETTES.desert.hill,
+        PALETTES.canyon.hill,
         'the ease starts with the sky'
       );
       const mid = getHillColor(350);
@@ -1140,12 +1140,12 @@ describe('Soft day hills', () => {
       setReducedMotion(true);
       assertEquals(
         getHillColor(350),
-        PALETTES.desert.hill,
+        PALETTES.canyon.hill,
         'reduced motion skips the twilight ease'
       );
       assertEquals(
         getHillColor(GAME_CONFIG.DAY_NIGHT_END - 1),
-        PALETTES.desert.hill,
+        PALETTES.canyon.hill,
         'reduced motion stays on the day fill until night is complete'
       );
       assertEquals(
@@ -2716,7 +2716,7 @@ describe('Colour tints (Updated and Daily)', () => {
         assertEquals(skyGlowTint(), null, `no slow glow at score ${score}`);
         assertEquals(
           groundTintColor(),
-          PALETTES.desert.ground,
+          palette(score).ground,
           `ground holds the day ink at ${score}`
         );
       });
@@ -2997,6 +2997,115 @@ describe('Colour table', () => {
           drawBackground();
         });
       }
+      assertEquals(calls, 0, 'no game.rng() calls');
+    } finally {
+      game.rng = origRng;
+    }
+  });
+});
+
+describe('Eras', () => {
+  function eraState(mode, score, reduced, fn) {
+    const origMode = game.mode;
+    const origScore = game.score;
+    try {
+      setQaFlag('night', false);
+      setReducedMotion(reduced);
+      game.mode = mode;
+      game.score = score;
+      return fn();
+    } finally {
+      setReducedMotion(false);
+      game.mode = origMode;
+      game.score = origScore;
+    }
+  }
+  const second = () => ERAS[1];
+
+  it('every era has a row in the colour table, and the list is in score order', () => {
+    assertEquals(ERAS[0].from, 0, 'the first era starts the run');
+    ERAS.forEach((era, i) => {
+      assert(PALETTES[era.id] && era.id !== 'classic', era.id + ' has its own row');
+      assert(typeof era.name === 'string' && era.name.length > 0, era.id + ' has a name');
+      if (i > 0) assert(era.from > ERAS[i - 1].from, era.id + ' comes after the era before it');
+    });
+    assertEquals(ERAS[0].id, 'desert', 'a run starts in the desert');
+    assertEquals(second().id, 'canyon', 'the canyon is next');
+  });
+
+  it('the score decides the era', () => {
+    eraState(MODES.UPDATED, 0, false, () => {
+      assertEquals(eraAt().id, 'desert', 'score 0');
+      assertEquals(eraAt(second().from - 1).id, 'desert', 'one point before the canyon');
+      assertEquals(eraAt(second().from).id, 'canyon', 'the canyon starts on its score');
+    });
+  });
+
+  it('the colours ease in over ERA_FADE points, a whole point at a time', () => {
+    const from = second().from;
+    eraState(MODES.UPDATED, 0, false, () => {
+      assert(palette(from - 1) === PALETTES.desert, 'still the desert row just before');
+      assertEquals(palette(from).sky, PALETTES.desert.sky, 'the first canyon frame looks the same');
+      const mid = palette(from + ERA_FADE / 2);
+      assert(mid.sky !== PALETTES.desert.sky && mid.sky !== PALETTES.canyon.sky, 'part-way sky');
+      assert(mid.ground !== PALETTES.desert.ground, 'the ground line moves with it');
+      assertEquals(mid.rex.length, 3, 'a part-way row still shades Rex');
+      assert(palette(from + ERA_FADE / 2 + 0.4) === mid, 'no new colours inside one point');
+      assert(palette(from + ERA_FADE) === PALETTES.canyon, 'then the canyon row itself');
+      assert(palette(from + ERA_FADE + 100) === PALETTES.canyon, 'and it stays');
+    });
+  });
+
+  it('reduced motion snaps to the new era', () => {
+    const from = second().from;
+    eraState(MODES.UPDATED, 0, true, () => {
+      assert(palette(from - 1) === PALETTES.desert, 'desert before');
+      assert(palette(from) === PALETTES.canyon, 'canyon at once');
+    });
+  });
+
+  it('the sky, hills and ground follow the era; Daily shares it', () => {
+    const score = second().from + ERA_FADE;
+    for (const mode of [MODES.UPDATED, MODES.DAILY]) {
+      eraState(mode, score, true, () => {
+        assertEquals(getBackgroundColor(score), PALETTES.canyon.sky, mode + ' sky');
+        assertEquals(getHillColor(score), PALETTES.canyon.hill, mode + ' hills');
+        assertEquals(groundTintColor(), PALETTES.canyon.ground, mode + ' ground line');
+        assertEquals(sunPaint().color, PALETTES.canyon.sun, mode + ' sun');
+      });
+    }
+  });
+
+  it('Classic has no eras', () => {
+    for (const score of [0, second().from, second().from + ERA_FADE, 900]) {
+      eraState(MODES.CLASSIC, score, false, () => {
+        assert(palette() === PALETTES.classic, 'Classic keeps the grey row at score ' + score);
+      });
+    }
+  });
+
+  it('an era never changes the obstacles: Rex, cactus and bird inks are the same in every era', () => {
+    ERAS.forEach((era) => {
+      const row = PALETTES[era.id];
+      assertEquals(row.cactus, PALETTES.desert.cactus, era.id + ' cactus ink');
+      assertEquals(row.bird, PALETTES.desert.bird, era.id + ' bird ink');
+      assertEquals(row.rex.join(), PALETTES.desert.rex.join(), era.id + ' Rex ink');
+    });
+  });
+
+  it('eras never touch gameplay randomness', () => {
+    const origRng = game.rng;
+    let calls = 0;
+    game.rng = () => {
+      calls++;
+      return 0.5;
+    };
+    try {
+      eraState(MODES.DAILY, second().from + 5, false, () => {
+        palette();
+        eraAt();
+        drawBackground();
+      });
       assertEquals(calls, 0, 'no game.rng() calls');
     } finally {
       game.rng = origRng;

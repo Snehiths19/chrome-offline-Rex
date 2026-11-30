@@ -97,6 +97,8 @@ Add new code to the file for the section it belongs to; don't start a new file f
 
 Day colours live in one table, `PALETTES` in `src/02-config.js`, one row per look with a colour per role (sky, horizon, hill, cloud, sun, ground, cactus, bird, rex). Draw code reads `palette().role` (Section 5) and never hard-codes a day colour. Classic always gets the `classic` row (the original grey); Updated and Daily get `desert` (the "Tinted ink" look). Night still falls on top of a row through the `NIGHT_*` and `DUSK_*` keys. A new look or era is a new row; the `Colour table` tests then check it keeps Rex and the obstacles at 3:1 contrast against its sky, horizon and hills, in colour and in greyscale. Re-record the screenshots (`npm run test:visual -- --update`) when a row changes.
 
+Eras: `ERAS` (next to `PALETTES`) lists the eras of an Updated or Daily run in score order, each with its `from` score and the id of its row. `palette(score)` returns the era's row, blended from the last era's for the first `ERA_FADE` points (reduced motion snaps). A new era is one `PALETTES` row plus one `ERAS` line; it may change scenery colours only, and a test checks every era keeps the same Rex, cactus and bird inks.
+
 ### Adding a QA playtest flag
 
 Add one row to `QA_FLAGS` (id, `?param`, and if it shows an overlay: `hold`, `gate`, `latch`, `count`, `draw`). `readQaFlags()`, `resetGame()`, `advanceQaFlags()` and `drawQaFlags()` pick it up; the row order is the advance and draw order. A flag must never touch score, speed, gaps, hitboxes or `game.rng()`.

@@ -3,12 +3,67 @@
 // --- Colour table (PALETTES in 02-config.js) ---
 // The row of daylight colours this frame is drawn with. Classic always gets
 // the original grey; Updated and Daily get the Tinted ink look. Paint only.
-function palette() {
-  return isUpdatedMode() ? PALETTES.desert : PALETTES.classic;
+function palette(score = game.score) {
+  return isUpdatedMode() ? eraPalette(score) : PALETTES.classic;
+}
+
+// --- Eras (ERAS in 02-config.js) ---
+// Which era a score is in: the last one whose `from` it has reached.
+function eraIndexAt(score) {
+  let at = 0;
+  for (let i = 1; i < ERAS.length; i++) if (score >= ERAS[i].from) at = i;
+  return at;
+}
+
+function eraAt(score = game.score) {
+  return ERAS[eraIndexAt(score)];
+}
+
+// 0 at the moment an era is entered, 1 once its colours have fully arrived.
+// The first era has nothing to ease from. Reduced motion snaps.
+function eraFadeAt(score) {
+  const at = eraIndexAt(score);
+  if (at === 0 || reducedMotion) return 1;
+  return Math.min(1, Math.floor(score - ERAS[at].from) / ERA_FADE);
+}
+
+function mixHex(a, b, t) {
+  return channelsToHex(mixChannels(hexChannels(a), hexChannels(b), t));
+}
+
+// One role of two rows, part-way between. A role one row leaves out (null)
+// takes the other row's colour, so a sun or a horizon never blinks to grey.
+function mixRole(a, b, t) {
+  if (a === null || b === null) return t < 0.5 ? a || b : b || a;
+  return mixHex(a, b, t);
+}
+
+// The row for a score: an era's own row, or, for the first ERA_FADE points
+// of a new era, a blend from the last era's row. The blend moves in whole
+// points of score and the last one is kept, so a frame costs one lookup.
+let eraBlend = null;
+function eraPalette(score) {
+  const at = eraIndexAt(score);
+  const to = PALETTES[ERAS[at].id];
+  const t = eraFadeAt(score);
+  if (t >= 1) return to;
+  const from = PALETTES[ERAS[at - 1].id];
+  if (t <= 0) return from;
+  if (eraBlend && eraBlend.at === at && eraBlend.t === t) return eraBlend.row;
+  const row = {};
+  for (const role of Object.keys(to)) {
+    const a = from[role];
+    const b = to[role];
+    if (Array.isArray(b)) row[role] = b.map((c, i) => mixHex(a[i], c, t));
+    else if (typeof b === 'number') row[role] = a + (b - a) * t;
+    else row[role] = mixRole(a, b, t);
+  }
+  eraBlend = { at, t, row };
+  return row;
 }
 
 function getBackgroundColor(s) {
-  const day = palette().sky;
+  const day = palette(s).sky;
   s = scoreForNightSky(s);
   if (s < GAME_CONFIG.DAY_NIGHT_START) return day;
   if (s >= GAME_CONFIG.DAY_NIGHT_END) return NIGHT_SKY;
@@ -274,7 +329,7 @@ function hillNightHex() {
 }
 
 function getHillColor(score) {
-  const dayHill = palette().hill;
+  const dayHill = palette(score).hill;
   score = scoreForNightSky(score);
   if (score < GAME_CONFIG.DAY_NIGHT_START) return dayHill;
   if (score >= GAME_CONFIG.DAY_NIGHT_END) return hillNightHex();

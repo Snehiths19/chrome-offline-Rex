@@ -64,7 +64,16 @@ const SCENES = [
     run: () => {
       window.__scene('updated', 7007);
       window.__untilRunning();
-      game.score = 250; // late day: the dusk glow and warm ground line
+      game.score = 200; // late day: the dusk glow and warm ground line
+      window.__step(60, true);
+    },
+  },
+  {
+    name: 'canyon',
+    run: () => {
+      window.__scene('updated', 8008);
+      window.__untilRunning();
+      game.score = 275; // the second era, its colours fully in
       window.__step(60, true);
     },
   },
