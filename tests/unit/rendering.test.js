@@ -3031,6 +3031,7 @@ describe('Eras', () => {
     });
     assertEquals(ERAS[0].id, 'desert', 'a run starts in the desert');
     assertEquals(second().id, 'canyon', 'the canyon is next');
+    assertEquals(ERAS[2].id, 'swamp', 'then the swamp');
   });
 
   it('the score decides the era', () => {
@@ -3053,6 +3054,21 @@ describe('Eras', () => {
       assert(palette(from + ERA_FADE / 2 + 0.4) === mid, 'no new colours inside one point');
       assert(palette(from + ERA_FADE) === PALETTES.canyon, 'then the canyon row itself');
       assert(palette(from + ERA_FADE + 100) === PALETTES.canyon, 'and it stays');
+    });
+  });
+
+  it('each later era eases in from the one before it', () => {
+    eraState(MODES.UPDATED, 0, false, () => {
+      for (let i = 1; i < ERAS.length; i++) {
+        const before = PALETTES[ERAS[i - 1].id];
+        const row = PALETTES[ERAS[i].id];
+        const from = ERAS[i].from;
+        assert(from - ERAS[i - 1].from > ERA_FADE, ERAS[i].id + ' starts after the last fade ends');
+        assert(palette(from - 1) === before, ERAS[i].id + ': the era before, up to its score');
+        const mid = palette(from + ERA_FADE / 2);
+        assert(mid.hill !== before.hill && mid.hill !== row.hill, ERAS[i].id + ': part-way hills');
+        assert(palette(from + ERA_FADE) === row, ERAS[i].id + ': then its own row');
+      }
     });
   });
 
