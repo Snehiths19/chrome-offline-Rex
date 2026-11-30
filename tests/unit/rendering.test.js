@@ -2740,22 +2740,28 @@ describe('Colour tints (Updated and Daily)', () => {
     }
   });
 
-  it('the background paints the glow in every scene, and Classic paints none', () => {
+  it('the background paints the fade and the glow in every scene, and Classic paints neither', () => {
+    // Where there is a second canvas the fade and the glow are stamped from
+    // ready-painted copies (drawImage); otherwise they are painted straight
+    // on as gradients. Either way Updated paints two, and Classic none.
     const origFill = ctx.fillRect;
+    const origDraw = ctx.drawImage;
     const origGradient = ctx.createLinearGradient;
-    let gradients = 0;
+    let paints = 0;
     ctx.createLinearGradient = () => {
-      gradients++;
+      paints++;
       return { addColorStop: () => {} };
     };
+    ctx.drawImage = () => paints++;
     ctx.fillRect = () => {};
     try {
       withTintState(MODES.UPDATED, 200, false, () => drawBackground());
-      assertEquals(gradients, 2, 'Updated paints the sky fade and one horizon glow');
+      assertEquals(paints, 2, 'Updated paints the sky fade and one horizon glow');
       withTintState(MODES.CLASSIC, 200, false, () => drawBackground());
-      assertEquals(gradients, 2, 'Classic paints neither');
+      assertEquals(paints, 2, 'Classic paints neither');
     } finally {
       ctx.fillRect = origFill;
+      ctx.drawImage = origDraw;
       if (origGradient) ctx.createLinearGradient = origGradient;
       else delete ctx.createLinearGradient;
     }

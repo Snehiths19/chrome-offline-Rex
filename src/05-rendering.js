@@ -30,21 +30,24 @@ function daylight() {
   );
 }
 
-// The palette's sky fade: clear at the top, so the page around the canvas
-// still matches the sky, and the horizon colour at the ground line. It
-// leaves with the daylight. A palette with no horizon (Classic) draws
-// nothing.
-function drawSkyFade() {
+// What the sky is filled with: the flat sky colour, or, where the palette
+// has a horizon colour and there is daylight left, one fade from the sky
+// colour at the top (so the page around the canvas still matches the sky)
+// down to the horizon colour at the ground line. The fade leaves with the
+// daylight. One opaque fill, not a wash over a flat fill, so the sky costs
+// the same to paint as it always did. Classic is always flat.
+function skyFill(c = ctx) {
+  const sky = getBackgroundColor(game.score);
   const horizon = palette().horizon;
   const light = daylight();
-  if (!horizon || !(light > 0) || typeof ctx.createLinearGradient !== 'function') return;
-  const c = hexChannels(horizon).join(', ');
-  const top = GAME_CONFIG.CANVAS_H * 0.15;
-  const g = ctx.createLinearGradient(0, top, 0, GAME_CONFIG.CANVAS_H - 14);
-  g.addColorStop(0, 'rgba(' + c + ', 0)');
-  g.addColorStop(1, 'rgba(' + c + ', ' + light.toFixed(3) + ')');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, top, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H - top);
+  if (!horizon || !(light > 0) || typeof c.createLinearGradient !== 'function') return sky;
+  const low = channelsToHex(mixChannels(hexChannels(sky), hexChannels(horizon), light));
+  const g = c.createLinearGradient(0, 0, 0, GAME_CONFIG.CANVAS_H);
+  g.addColorStop(0, sky);
+  g.addColorStop(0.15, sky);
+  g.addColorStop((GAME_CONFIG.CANVAS_H - 14) / GAME_CONFIG.CANVAS_H, low);
+  g.addColorStop(1, low);
+  return g;
 }
 
 // Where the sun is and how strong, or null when there is none (Classic, a
@@ -122,9 +125,71 @@ function starPaintAlpha() {
   return ramp * peak;
 }
 
+// A full-canvas gradient every frame is many times slower than stamping a
+// ready-painted picture, on a phone or a software canvas. So the two
+// gradients in the sky are each kept as a copy the size of the canvas:
+// `fade` is the palette's sky fade, and `glow` is the dusk or night glow at
+// full strength (it is stamped at the glow's alpha, which gives the same
+// pixels as painting it at that alpha). A copy is repainted only when its
+// key moves: never during the day, once per point of score in twilight, or
+// when the canvas is resized. Null when there is no second canvas to paint
+// on; the caller then paints directly.
+const skyLayers = {};
+function skyLayer(name, key, paint) {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+  if (!(canvas.width > 0) || !(canvas.height > 0)) return null;
+  key += '|' + canvas.width + 'x' + canvas.height;
+  const hit = skyLayers[name];
+  if (hit && hit.key === key) return hit.canvas;
+  const el = hit ? hit.canvas : document.createElement('canvas');
+  const c = el && typeof el.getContext === 'function' && el.getContext('2d');
+  if (!c || typeof c.createLinearGradient !== 'function') return null;
+  // Setting the size clears the copy. Painted in game units, like the canvas.
+  el.width = canvas.width;
+  el.height = canvas.height;
+  c.setTransform(el.width / GAME_CONFIG.CANVAS_W, 0, 0, el.height / GAME_CONFIG.CANVAS_H, 0, 0);
+  paint(c);
+  skyLayers[name] = { key, canvas: el };
+  return el;
+}
+
+function drawSkyBase() {
+  const W = GAME_CONFIG.CANVAS_W,
+    H = GAME_CONFIG.CANVAS_H;
+  const sky = getBackgroundColor(game.score);
+  const horizon = palette().horizon;
+  const light = daylight();
+  const fade =
+    horizon && light > 0
+      ? skyLayer('fade', sky + '|' + horizon + '|' + light.toFixed(3), (c) => {
+          c.fillStyle = skyFill(c);
+          c.fillRect(0, 0, W, H);
+        })
+      : null;
+  if (fade) {
+    ctx.drawImage(fade, 0, 0, W, H);
+    return;
+  }
+  ctx.fillStyle = skyFill();
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawSkyGlowLayer() {
+  const tint = skyGlowTint();
+  if (!tint) return;
+  const glow = skyLayer('glow', tint.color, (c) => paintSkyGlow(c, tint.color, 1));
+  if (!glow) {
+    drawSkyGlow();
+    return;
+  }
+  const previousAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = previousAlpha * tint.alpha;
+  ctx.drawImage(glow, 0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  ctx.globalAlpha = previousAlpha;
+}
+
 function drawBackground() {
-  ctx.fillStyle = getBackgroundColor(game.score);
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  drawSkyBase();
 
   if (game.starsInitialised) {
     const previousAlpha = ctx.globalAlpha;
@@ -133,9 +198,8 @@ function drawBackground() {
     game.stars.forEach((s) => ctx.fillRect(s.x, s.y, GAME_CONFIG.STAR_SIZE, GAME_CONFIG.STAR_SIZE));
     ctx.globalAlpha = previousAlpha;
   }
-  drawSkyFade();
   drawSun();
-  drawSkyGlow();
+  drawSkyGlowLayer();
 }
 
 function initClouds() {
@@ -419,15 +483,19 @@ function groundTintColor() {
 // still matches the sky; strongest at the horizon behind the obstacle lane.
 function drawSkyGlow() {
   const tint = skyGlowTint();
-  if (!tint || typeof ctx.createLinearGradient !== 'function') return;
-  const c = hexChannels(tint.color).join(', ');
+  if (tint) paintSkyGlow(ctx, tint.color, tint.alpha);
+}
+
+function paintSkyGlow(target, color, alpha) {
+  if (typeof target.createLinearGradient !== 'function') return;
+  const rgb = hexChannels(color).join(', ');
   const top = GAME_CONFIG.CANVAS_H * 0.2;
   const horizon = GAME_CONFIG.CANVAS_H - 12;
-  const g = ctx.createLinearGradient(0, top, 0, horizon);
-  g.addColorStop(0, 'rgba(' + c + ', 0)');
-  g.addColorStop(1, 'rgba(' + c + ', ' + tint.alpha.toFixed(3) + ')');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, top, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H - top);
+  const g = target.createLinearGradient(0, top, 0, horizon);
+  g.addColorStop(0, 'rgba(' + rgb + ', 0)');
+  g.addColorStop(1, 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')');
+  target.fillStyle = g;
+  target.fillRect(0, top, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H - top);
 }
 
 // A recoloured copy of the ground sprite. The sprite is one flat ink on
@@ -677,16 +745,14 @@ function drawPit(obstacle) {
   const top = GAME_CONFIG.CANVAS_H - PIT_LINE_FROM_BOTTOM;
   const x = Math.round(obstacle.x),
     w = Math.round(obstacle.width);
-  ctx.fillStyle = getBackgroundColor(game.score);
+  ctx.fillStyle = skyFill();
   ctx.fillRect(x, top, w, PIT_LINE_FROM_BOTTOM);
-  // The sky fade and the dusk glow sit on the sky behind the ground; put
-  // them back in the hole.
-  if ((skyGlowTint() || palette().horizon) && typeof ctx.clip === 'function') {
+  // The dusk glow sits on the sky behind the ground; put it back in the hole.
+  if (skyGlowTint() && typeof ctx.clip === 'function') {
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, top, w, PIT_LINE_FROM_BOTTOM);
     ctx.clip();
-    drawSkyFade();
     drawSkyGlow();
     ctx.restore();
   }

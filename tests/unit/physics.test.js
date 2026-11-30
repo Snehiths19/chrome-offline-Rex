@@ -2443,11 +2443,7 @@ describe('Gaps in the ground (G1)', () => {
       let images = 0,
         fills = 0;
       ctx.drawImage = () => images++;
-      // A gradient fill is the sky fade put back in the hole, where the canvas
-      // can clip; the flat fills are the hole and its walls.
-      ctx.fillRect = () => {
-        if (typeof ctx.fillStyle === 'string') fills++;
-      };
+      ctx.fillRect = () => fills++;
       try {
         drawObstacles();
       } finally {
