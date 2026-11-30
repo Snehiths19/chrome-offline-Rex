@@ -1,6 +1,79 @@
 // == SECTION 5: RENDERING ==
 
+// --- Colour look preview (preview branch only) ---
+// window.COLOUR_LOOK, when set, swaps the colours of the sky, hills, clouds,
+// ground, cactus, bird and the jointed Rex in Updated and Daily. Unset (the
+// default) nothing changes. Classic never reads it. Paint only: no physics,
+// score, spawn or hitbox reads it.
+function colourLook() {
+  if (typeof window === 'undefined' || !window.COLOUR_LOOK) return null;
+  if (typeof game === 'undefined' || !isUpdatedMode()) return null;
+  return window.COLOUR_LOOK;
+}
+
+// A recoloured copy of a flat-ink sprite, cached per sprite and colour.
+const lookSpriteCache = {};
+function lookTintedSprite(image, color, key) {
+  if (!color || typeof document === 'undefined' || !imageReady(image)) return image;
+  const hit = lookSpriteCache[key];
+  if (hit && hit.color === color && hit.src === image.src) return hit.canvas;
+  const el = document.createElement('canvas');
+  const c = el && typeof el.getContext === 'function' && el.getContext('2d');
+  if (!c) return image;
+  el.width = image.naturalWidth || image.width;
+  el.height = image.naturalHeight || image.height;
+  c.drawImage(image, 0, 0);
+  // Swap only the dark ink; the sprite's white outline stays as drawn.
+  const ink = hexChannels(color);
+  const img = c.getImageData(0, 0, el.width, el.height);
+  for (let i = 0; i < img.data.length; i += 4) {
+    if (img.data[i] + img.data[i + 1] + img.data[i + 2] < 480) {
+      img.data[i] = ink[0];
+      img.data[i + 1] = ink[1];
+      img.data[i + 2] = ink[2];
+    }
+  }
+  c.putImageData(img, 0, 0);
+  lookSpriteCache[key] = { color, src: image.src, canvas: el };
+  return el;
+}
+function lookCactusSprite() {
+  const look = colourLook();
+  return look && look.cactus
+    ? lookTintedSprite(obstacleImage, look.cactus, 'cactus')
+    : obstacleImage;
+}
+
+// The look's sky: a soft fade from the sky colour down to the horizon
+// colour, an optional sun in the accent colour, and a far ridge.
+function drawLookSky(look) {
+  const W = GAME_CONFIG.CANVAS_W,
+    H = GAME_CONFIG.CANVAS_H;
+  if (look.horizon && typeof ctx.createLinearGradient === 'function') {
+    const g = ctx.createLinearGradient(0, H * 0.15, 0, H - 14);
+    g.addColorStop(0, look.sky);
+    g.addColorStop(1, look.horizon);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, H * 0.15, W, H * 0.85);
+  }
+  if (look.sun && typeof ctx.arc === 'function') {
+    const prev = ctx.globalAlpha;
+    ctx.fillStyle = look.sun;
+    ctx.globalAlpha = prev * (look.sunHalo || 0);
+    ctx.beginPath();
+    ctx.arc(W * 0.62, H * 0.3, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = prev * (look.sunAlpha || 1);
+    ctx.beginPath();
+    ctx.arc(W * 0.62, H * 0.3, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = prev;
+  }
+}
+
 function getBackgroundColor(s) {
+  const look = colourLook();
+  if (look) return look.sky;
   s = scoreForNightSky(s);
   if (s < GAME_CONFIG.DAY_NIGHT_START) return '#ffffff';
   if (s >= GAME_CONFIG.DAY_NIGHT_END) return '#1a1a2e';
@@ -62,6 +135,8 @@ function drawBackground() {
     game.stars.forEach((s) => ctx.fillRect(s.x, s.y, GAME_CONFIG.STAR_SIZE, GAME_CONFIG.STAR_SIZE));
     ctx.globalAlpha = previousAlpha;
   }
+  const look = colourLook();
+  if (look) drawLookSky(look);
   drawSkyGlow();
 }
 
@@ -137,6 +212,8 @@ function hillNightHex() {
 }
 
 function getHillColor(score) {
+  const look = colourLook();
+  if (look) return look.hill;
   score = scoreForNightSky(score);
   if (score < GAME_CONFIG.DAY_NIGHT_START) return GAME_CONFIG.HILL_COLOR_DAY;
   if (score >= GAME_CONFIG.DAY_NIGHT_END) return hillNightHex();
@@ -221,6 +298,7 @@ function drawSkyTint() {
 // own faint path. Reduced motion skips the ease and snaps.
 function cloudPaintAlpha() {
   if (!isUpdatedMode()) return 1;
+  if (colourLook()) return colourLook().cloudAlpha || 1;
   const day = tunedUnitAlpha('DAY_CLOUD_ALPHA', GAME_CONFIG.DAY_CLOUD_ALPHA);
   const s = scoreForNightSky(game.score);
   if (s < GAME_CONFIG.DAY_NIGHT_START) return day;
@@ -236,7 +314,8 @@ function drawClouds() {
   const alpha = cloudPaintAlpha();
   const previousAlpha = ctx.globalAlpha;
   ctx.globalAlpha = previousAlpha * alpha;
-  ctx.fillStyle = GAME_CONFIG.CLOUD_COLOR;
+  const look = colourLook();
+  ctx.fillStyle = look ? look.cloud : GAME_CONFIG.CLOUD_COLOR;
   try {
     game.clouds.forEach((c) => {
       // One fill for the whole puff. Separate fills would stack the night
@@ -258,7 +337,7 @@ function drawClouds() {
 // the strip cools under the foot dust. Classic keeps the day paint.
 // Reduced motion skips the ease and snaps. Scroll stays in the game loop.
 function groundPaintAlpha() {
-  if (!isUpdatedMode()) return 1;
+  if (!isUpdatedMode() || colourLook()) return 1;
   const s = scoreForNightSky(game.score);
   if (s < GAME_CONFIG.DAY_NIGHT_START) return 1;
   const tuned = cfg('NIGHT_GROUND_ALPHA');
@@ -277,7 +356,7 @@ function groundPaintAlpha() {
 // across twilight. Classic returns null and is never tinted. Reduced motion
 // holds the plain day look until DAY_NIGHT_END, then snaps to night.
 function colourTintPhase() {
-  if (!isUpdatedMode()) return null;
+  if (!isUpdatedMode() || colourLook()) return null;
   const s = scoreForNightSky(game.score);
   const start = GAME_CONFIG.DAY_NIGHT_START;
   const end = GAME_CONFIG.DAY_NIGHT_END;
@@ -319,6 +398,8 @@ function skyGlowTint() {
 // this to match the line.
 const GROUND_INK = '#535353';
 function groundTintColor() {
+  const look = colourLook();
+  if (look) return look.ground;
   const phase = colourTintPhase();
   if (!phase || phase.dusk <= 0) return GROUND_INK;
   const day = hexChannels(GROUND_INK);
@@ -497,7 +578,8 @@ function drawBird(obstacle) {
     w = obstacle.width,
     h = obstacle.height;
   const up = Math.floor(game.animFrame / 10) % 2 === 0;
-  ctx.fillStyle = '#535353';
+  const look = colourLook();
+  ctx.fillStyle = look ? look.bird : '#535353';
   ctx.fillRect(x + w * 0.15, y + h * 0.45, w * 0.7, h * 0.3); // body
   ctx.fillRect(x, y + h * 0.4, w * 0.2, h * 0.2); // head and beak
   ctx.fillRect(x + w * 0.8, y + h * 0.35, w * 0.2, h * 0.15); // tail
@@ -516,7 +598,7 @@ function drawSingleObstacle(obstacle) {
     return;
   }
   if (!crisp) {
-    ctx.drawImage(obstacleImage, slot.x, slot.y, slot.w, slot.h);
+    ctx.drawImage(lookCactusSprite(), slot.x, slot.y, slot.w, slot.h);
     return;
   }
   // Nearest-neighbor in game space still blends into the hill when the
@@ -533,7 +615,7 @@ function drawSingleObstacle(obstacle) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   try {
-    ctx.drawImage(obstacleImage, dx, dy, dw, dh);
+    ctx.drawImage(lookCactusSprite(), dx, dy, dw, dh);
   } finally {
     if (previousTransform) ctx.setTransform(previousTransform);
     else ctx.setTransform(sx, 0, 0, sy, 0, 0);
@@ -619,7 +701,7 @@ function drawObstacles() {
           slots.forEach((slot) => ctx.fillRect(slot.x, slot.y, slot.w, slot.h));
           return;
         }
-        slots.forEach((slot) => ctx.drawImage(obstacleImage, slot.x, slot.y, slot.w, slot.h));
+        slots.forEach((slot) => ctx.drawImage(lookCactusSprite(), slot.x, slot.y, slot.w, slot.h));
         return;
       }
       drawSingleObstacle(obstacle);
@@ -1043,8 +1125,8 @@ function newRexTailPoints(pose) {
 // eye in flat grey, with a soft top-to-bottom shade, a light along the back
 // and head, and a darker far leg and arm for depth.
 const NEW_REX_HEAD_SCALE = 1.3;
-const NEW_REX_FILL = ['#636363', '#535353', '#454545'];
-const NEW_REX_FAR = '#424242';
+const NEW_REX_FILL_DAY = ['#636363', '#535353', '#454545'];
+const NEW_REX_FAR_DAY = '#424242';
 const NEW_REX_INK = '#2f2f2f';
 
 // Skull (head and upper jaw), facing right, anchored at the back of the
@@ -1210,7 +1292,7 @@ function newRexFace(c, pose) {
     return;
   }
   c.fillRect(1.3, -6, 3, 3);
-  c.fillStyle = NEW_REX_FILL[1];
+  c.fillStyle = (colourLook() && colourLook().rex ? colourLook().rex : NEW_REX_FILL_DAY)[1];
   if (dead) c.fillRect(2.2, -5.1, 1.2, 1.2);
   else c.fillRect(2.9, -5.2, 1.2, 1.4);
 }
@@ -1252,6 +1334,9 @@ function newRexHighlights(c, pose, tailPts) {
 // Draws the rig at the dino's position. The caller applies the turn and the
 // night brightness.
 function drawNewRexRig(c) {
+  const look = colourLook();
+  const NEW_REX_FILL = look && look.rex ? look.rex : NEW_REX_FILL_DAY;
+  const NEW_REX_FAR = look && look.rexFar ? look.rexFar : NEW_REX_FAR_DAY;
   const pose = newRexPose();
   const nearLeg = newRexLeg(pose.hip, pose.near, 0);
   const farLeg = newRexLeg(pose.hip, pose.far, -2.5);
