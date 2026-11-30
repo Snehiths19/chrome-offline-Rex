@@ -747,7 +747,7 @@ function drawObstacles() {
           slots.forEach((slot) => ctx.fillRect(slot.x, slot.y, slot.w, slot.h));
           return;
         }
-        slots.forEach((slot) => ctx.drawImage(obstacleImage, slot.x, slot.y, slot.w, slot.h));
+        slots.forEach((slot) => ctx.drawImage(cactusSprite(), slot.x, slot.y, slot.w, slot.h));
         return;
       }
       drawSingleObstacle(obstacle);

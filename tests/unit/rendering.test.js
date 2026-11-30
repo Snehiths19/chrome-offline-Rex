@@ -2950,6 +2950,31 @@ describe('Colour table', () => {
     assertEquals(at(GAME_CONFIG.DAY_NIGHT_END), GAME_CONFIG.CLOUD_COLOR, 'night puff at night');
   });
 
+  it('every cactus shape is drawn from the tinted copy: single, tall and cluster', () => {
+    const origObstacles = game.obstacles;
+    const origDraw = ctx.drawImage;
+    const drawn = [];
+    ctx.drawImage = (image) => drawn.push(image);
+    try {
+      inMode(MODES.UPDATED, 0, false, () => {
+        for (const id of ['small', 'big', 'cluster']) {
+          game.obstacles = [];
+          spawnObstacle(GAME_CONFIG.OBSTACLE_TYPES.find((t) => t.id === id));
+          drawn.length = 0;
+          drawObstacles();
+          assert(drawn.length > 0, id + ' draws at least one sprite');
+          assert(
+            drawn.every((image) => image === cactusSprite()),
+            id + ' draws the palette cactus, never the plain sprite'
+          );
+        }
+      });
+    } finally {
+      ctx.drawImage = origDraw;
+      game.obstacles = origObstacles;
+    }
+  });
+
   it('the colour table never touches gameplay randomness or the course', () => {
     const origRng = game.rng;
     let calls = 0;
