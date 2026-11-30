@@ -27,6 +27,42 @@ function eraFadeAt(score) {
   return Math.min(1, Math.floor(score - ERAS[at].from) / ERA_FADE);
 }
 
+// The time of day at a score, on the scale every day-to-night ease already
+// reads: 0 is clear noon, DAY_NIGHT_START is full dusk glow, DAY_NIGHT_END
+// and up is night. See "Night between eras" in 02-config.js for the shape
+// of an era's day. Continuous in the score, so nothing pops. Visual only:
+// physics, spawning and scoring never read it.
+function eraLightScore(score) {
+  const dusk = GAME_CONFIG.DAY_NIGHT_START;
+  const night = GAME_CONFIG.DAY_NIGHT_END;
+  const at = eraIndexAt(score);
+  let from = ERAS[at].from;
+  let next;
+  let first = at === 0;
+  if (at + 1 < ERAS.length) {
+    next = ERAS[at + 1].from;
+  } else {
+    const laps = Math.max(0, Math.floor((score - from) / ERA_DAY_LENGTH));
+    if (laps > 0) first = false;
+    from += laps * ERA_DAY_LENGTH;
+    next = from + ERA_DAY_LENGTH;
+  }
+  const nightAt = next - ERA_NIGHT_LEAD;
+  const twilightAt = nightAt - ERA_TWILIGHT;
+  if (score >= nightAt) return night;
+  if (score >= twilightAt) return dusk + ((night - dusk) * (score - twilightAt)) / ERA_TWILIGHT;
+  let noon = from;
+  if (!first) {
+    const dawnAt = from + ERA_FADE;
+    const dayAt = dawnAt + ERA_DAWN;
+    noon = dayAt + ERA_MORNING;
+    if (score < dawnAt) return night;
+    if (score < dayAt) return night - ((night - dusk) * (score - dawnAt)) / ERA_DAWN;
+    if (score < noon) return (dusk * (noon - score)) / ERA_MORNING;
+  }
+  return (dusk * Math.max(0, score - noon)) / (twilightAt - noon);
+}
+
 function mixHex(a, b, t) {
   return channelsToHex(mixChannels(hexChannels(a), hexChannels(b), t));
 }
@@ -174,10 +210,12 @@ function starFadeAlpha() {
 function starPaintAlpha() {
   const ramp = starFadeAlpha();
   if (!isUpdatedMode()) return ramp;
+  // The stars leave with the night: they fade as dawn brings the light back.
+  const dark = 1 - daylight();
   const tuned = cfg('NIGHT_STAR_ALPHA');
   const peak =
     typeof tuned === 'number' && tuned >= 0 && tuned <= 1 ? tuned : GAME_CONFIG.NIGHT_STAR_ALPHA;
-  return ramp * peak;
+  return ramp * peak * dark;
 }
 
 // A full-canvas gradient every frame is many times slower than stamping a
@@ -2140,7 +2178,7 @@ function drawGetReadyOverlay() {
 function drawResumeOverlay() {
   if (game.state !== STATE.PAUSED) return;
   const font = cfg('SCORE_FONT_FAMILY');
-  const night = game.score >= GAME_CONFIG.DAY_NIGHT_START;
+  const night = scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START;
   ctx.textAlign = 'center';
   ctx.fillStyle = night ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.55)';
   ctx.font = labelPx(14) + 'px ' + font;

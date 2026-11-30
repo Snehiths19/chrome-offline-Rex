@@ -463,7 +463,8 @@ function drawDebugHud() {
     game.runSeed;
   ctx.save();
   ctx.globalAlpha = 0.55;
-  ctx.fillStyle = game.score >= GAME_CONFIG.DAY_NIGHT_START ? '#c8c8c8' : '#6a6a6a';
+  ctx.fillStyle =
+    scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#c8c8c8' : '#6a6a6a';
   ctx.font = '11px ' + cfg('SCORE_FONT_FAMILY');
   ctx.textAlign = 'left';
   ctx.fillText(line, 8, 12);

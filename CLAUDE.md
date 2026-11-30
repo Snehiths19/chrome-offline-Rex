@@ -99,6 +99,8 @@ Day colours live in one table, `PALETTES` in `src/02-config.js`, one row per loo
 
 Eras: `ERAS` (next to `PALETTES`) lists the eras of an Updated or Daily run in score order, each with its `from` score and the id of its row. `palette(score)` returns the era's row, blended from the last era's for the first `ERA_FADE` points (reduced motion snaps). A new era is one `PALETTES` row plus one `ERAS` line; it may change scenery colours only, and a test checks every era keeps the same Rex, cactus and bird inks.
 
+Night between eras: in Updated and Daily each era has its own day. `eraLightScore(score)` (Section 5) maps the score to the light scale the day-to-night eases read (0 noon, `DAY_NIGHT_START` full dusk, `DAY_NIGHT_END` night), with a short night across every era change, and `scoreForNightSky()` returns it; Classic gets the raw score. So never compare `game.score` with `DAY_NIGHT_*` in draw code: go through `scoreForNightSky(game.score)`. In tests, use `scoreAtLight(light, mode)` from `tests/harness.js` to get a score that is twilight or night in that mode instead of writing 350 or 400.
+
 ### Adding a QA playtest flag
 
 Add one row to `QA_FLAGS` (id, `?param`, and if it shows an overlay: `hold`, `gate`, `latch`, `count`, `draw`). `readQaFlags()`, `resetGame()`, `advanceQaFlags()` and `drawQaFlags()` pick it up; the row order is the advance and draw order. A flag must never touch score, speed, gaps, hitboxes or `game.rng()`.

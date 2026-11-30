@@ -60,7 +60,7 @@ describe('Day/Night Cycle', () => {
 
   it('should return #1a1a2e at score 400', () => {
     for (const mode of [MODES.CLASSIC, MODES.UPDATED, MODES.DAILY]) {
-      assertEquals(skyIn(mode, 400), '#1a1a2e', mode + ' is full night at score 400');
+      assertEquals(skyIn(mode, scoreAtLight(400, mode)), '#1a1a2e', mode + ' is full night');
     }
   });
 
@@ -70,7 +70,11 @@ describe('Day/Night Cycle', () => {
       '#8d8d97',
       'Score 350 (t=0.5) should produce midpoint color #8d8d97'
     );
-    assertEquals(skyIn(MODES.UPDATED, 350), '#8c858c', 'Updated is halfway from its sky to night');
+    assertEquals(
+      skyIn(MODES.UPDATED, scoreAtLight(350, MODES.UPDATED)),
+      '#8c898c',
+      'Updated is halfway from its sky to night'
+    );
   });
 
   it('returns the day sky at DAY_NIGHT_START (score 300, t=0 boundary)', () => {
@@ -80,8 +84,8 @@ describe('Day/Night Cycle', () => {
       'Score 300 is the first frame of the interpolation window — t=0 still produces white'
     );
     assertEquals(
-      skyIn(MODES.UPDATED, 300),
-      PALETTES.canyon.sky,
+      skyIn(MODES.UPDATED, scoreAtLight(300, MODES.UPDATED)),
+      PALETTES.desert.sky,
       'Updated has not left its day sky'
     );
   });
@@ -91,7 +95,7 @@ describe('Day/Night Cycle', () => {
     assert(!game.starsInitialised, 'starsInitialised should be false after reset');
     assertEquals(game.stars.length, 0, 'stars should be empty after reset');
 
-    game.score = 400;
+    game.score = scoreAtLight(400);
     game.state = STATE.RUNNING;
     game.graceFrames = 0;
     gameLoop();
@@ -115,7 +119,7 @@ describe('Day/Night Cycle', () => {
   function enterNightRun() {
     resetGame();
     if (game.animationFrameId) cancelAnimationFrame(game.animationFrameId);
-    game.score = GAME_CONFIG.DAY_NIGHT_END;
+    game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
     game.state = STATE.RUNNING;
     game.graceFrames = 0;
     game.obstacles.length = 0;
@@ -143,7 +147,7 @@ describe('Day/Night Cycle', () => {
   it('does not start the star fade before night is full', () => {
     resetGame();
     if (game.animationFrameId) cancelAnimationFrame(game.animationFrameId);
-    game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+    game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
     game.state = STATE.RUNNING;
     game.graceFrames = 0;
     runRunningFrames(1);
@@ -226,7 +230,7 @@ describe('Day/Night Cycle', () => {
       enterNightRun();
       runRunningFrames(1);
       assertEquals(
-        getBackgroundColor(GAME_CONFIG.DAY_NIGHT_END),
+        getBackgroundColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END)),
         '#1a1a2e',
         'Classic keeps the full night sky'
       );
@@ -314,7 +318,7 @@ describe('Soft night stars', () => {
   function enterNightRun() {
     resetGame();
     if (game.animationFrameId) cancelAnimationFrame(game.animationFrameId);
-    game.score = GAME_CONFIG.DAY_NIGHT_END;
+    game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
     game.state = STATE.RUNNING;
     game.graceFrames = 0;
     game.obstacles.length = 0;
@@ -413,7 +417,7 @@ describe('Soft night stars', () => {
       game.stars = [];
       assertEquals(getBackgroundColor(0), PALETTES.desert.sky, 'day sky stays the day sky');
       assertEquals(starPaints().length, 0, 'day sky paints no stars');
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(starPaints().length, 0, 'twilight still paints no stars');
 
       enterNightRun();
@@ -539,7 +543,7 @@ describe('Soft night stars', () => {
       game.stars = [{ x: 4, y: 6 }];
       game.starFadeFrames = GAME_CONFIG.STAR_FADE_FRAMES;
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_STAR_ALPHA: 0.2 }, () => {
         assertEquals(
           starPaintAlpha(),
@@ -609,7 +613,7 @@ describe('Soft night stars', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       game.starsInitialised = true;
       game.stars = [
         { x: 20, y: 30 },
@@ -628,7 +632,7 @@ describe('Soft night stars', () => {
       assertEquals(randoms.length, 0, 'painting settled stars does not re-roll positions');
       assertEquals(
         game.score,
-        GAME_CONFIG.DAY_NIGHT_END,
+        scoreAtLight(GAME_CONFIG.DAY_NIGHT_END),
         'painting stars does not change the score'
       );
 
@@ -1073,16 +1077,24 @@ describe('Dino animation in WAITING state (polish pass)', () => {
 describe('Hill colour interpolation (polish pass)', () => {
   it('returns HILL_COLOR_DAY below DAY_NIGHT_START', () => {
     assertEquals(getHillColor(0), PALETTES.desert.hill, 'score 0 → day colour');
-    assertEquals(getHillColor(299), PALETTES.canyon.hill, 'score 299 → its era day colour');
+    assertEquals(
+      getHillColor(scoreAtLight(299)),
+      PALETTES.desert.hill,
+      'score 299 → its era day colour'
+    );
   });
 
   it('returns HILL_COLOR_NIGHT at or above DAY_NIGHT_END', () => {
-    assertEquals(getHillColor(400), GAME_CONFIG.HILL_COLOR_NIGHT, 'score 400 → night colour');
+    assertEquals(
+      getHillColor(scoreAtLight(400)),
+      GAME_CONFIG.HILL_COLOR_NIGHT,
+      'score 400 → night colour'
+    );
     assertEquals(getHillColor(1000), GAME_CONFIG.HILL_COLOR_NIGHT, 'score 1000 → night colour');
   });
 
   it('returns a valid interpolated hex colour in the transition window', () => {
-    const mid = getHillColor(350); // midpoint between 300 and 400
+    const mid = getHillColor(scoreAtLight(350)); // midpoint between 300 and 400
     assert(mid !== PALETTES.desert.hill, 'midpoint should not be day colour');
     assert(mid !== GAME_CONFIG.HILL_COLOR_NIGHT, 'midpoint should not be night colour');
     assert(/^#[0-9a-f]{6}$/.test(mid), 'must be a valid lowercase 6-digit hex colour');
@@ -1124,32 +1136,32 @@ describe('Soft day hills', () => {
       setQaFlag('night', false);
       assertEquals(getHillColor(0), PALETTES.desert.hill, 'opening run is the day fill');
       assertEquals(
-        getHillColor(GAME_CONFIG.DAY_NIGHT_START - 1),
-        PALETTES.canyon.hill,
+        getHillColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_START - 1)),
+        PALETTES.desert.hill,
         'the ease starts with the sky'
       );
-      const mid = getHillColor(350);
+      const mid = getHillColor(scoreAtLight(350));
       assert(mid !== PALETTES.desert.hill, 'mid-twilight has left the day fill');
       assert(mid !== GAME_CONFIG.HILL_COLOR_NIGHT, 'mid-twilight has not snapped to night');
       assertEquals(
-        getHillColor(GAME_CONFIG.DAY_NIGHT_END),
+        getHillColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END)),
         GAME_CONFIG.HILL_COLOR_NIGHT,
         'full night holds the night hill colour'
       );
 
       setReducedMotion(true);
       assertEquals(
-        getHillColor(350),
-        PALETTES.canyon.hill,
+        getHillColor(scoreAtLight(350)),
+        PALETTES.desert.hill,
         'reduced motion skips the twilight ease'
       );
       assertEquals(
-        getHillColor(GAME_CONFIG.DAY_NIGHT_END - 1),
-        PALETTES.canyon.hill,
+        getHillColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1)),
+        PALETTES.desert.hill,
         'reduced motion stays on the day fill until night is complete'
       );
       assertEquals(
-        getHillColor(GAME_CONFIG.DAY_NIGHT_END),
+        getHillColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END)),
         GAME_CONFIG.HILL_COLOR_NIGHT,
         'reduced motion still snaps to the night hill colour'
       );
@@ -1306,11 +1318,15 @@ describe('Soft night hills', () => {
       setReducedMotion(false);
       window.GAME_TUNING = { HILL_COLOR_NIGHT: '#112233' };
       assertEquals(getHillColor(0), PALETTES.desert.hill, 'day fill ignores the night tune');
-      assertEquals(getHillColor(GAME_CONFIG.DAY_NIGHT_END), '#112233', 'full night reads the tune');
+      assertEquals(
+        getHillColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END)),
+        '#112233',
+        'full night reads the tune'
+      );
       assertEquals(getHillColor(1000), '#112233', 'later night keeps the tune');
       window.GAME_TUNING = { HILL_COLOR_NIGHT: 'nope' };
       assertEquals(
-        getHillColor(GAME_CONFIG.DAY_NIGHT_END),
+        getHillColor(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END)),
         GAME_CONFIG.HILL_COLOR_NIGHT,
         'a bad tune falls back to the shipped night fill'
       );
@@ -1430,9 +1446,9 @@ describe('Night obstacle contrast', () => {
       game.mode = MODES.UPDATED;
       game.score = 0;
       assertEquals(obstacleNightBrightness(), 1, 'day Updated keeps the dark sprite');
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(obstacleNightBrightness(), 1, 'the lift waits until night has fully arrived');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         obstacleNightBrightness(),
         GAME_CONFIG.NIGHT_OBSTACLE_BRIGHTNESS,
@@ -1446,7 +1462,7 @@ describe('Night obstacle contrast', () => {
       );
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         obstacleNightBrightness(),
         GAME_CONFIG.NIGHT_OBSTACLE_BRIGHTNESS,
@@ -1475,13 +1491,13 @@ describe('Night obstacle contrast', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         obstacleNightBrightness(),
         1,
         'reduced motion keeps the day sprite while the sky is still day'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         obstacleNightBrightness(),
         GAME_CONFIG.NIGHT_OBSTACLE_BRIGHTNESS,
@@ -1535,7 +1551,7 @@ describe('Night obstacle contrast', () => {
       assertEquals(filtersDuringDraw()[0], 'none', 'day sprites are not brightened');
       assertEquals(ctx.filter, 'none', 'a day draw leaves the filter alone');
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       ctx.filter = 'contrast(2)';
       const seen = filtersDuringDraw();
       assertEquals(seen.length, 1, 'a small cactus is still one sprite');
@@ -1576,7 +1592,7 @@ describe('Night obstacle contrast', () => {
     ctx.drawImage = (...args) => calls.push(args);
     try {
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       drawObstacles();
       assertEquals(calls.length, 2, 'Night cluster is still two sprites');
       assertEquals(calls[0][3], small.width, 'First sprite keeps the small-cactus width');
@@ -1632,13 +1648,13 @@ describe('Night dino contrast', () => {
       game.mode = MODES.UPDATED;
       game.score = 0;
       assertEquals(dinoNightBrightness(), 1, 'day Updated keeps the dark sprite');
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       assertEquals(dinoNightBrightness(), 1, 'twilight start keeps the day sprite');
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(dinoNightBrightness(), 1, 'mid-twilight keeps the day sprite');
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(dinoNightBrightness(), 1, 'the lift waits until night has fully arrived');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         dinoNightBrightness(),
         GAME_CONFIG.NIGHT_DINO_BRIGHTNESS,
@@ -1664,7 +1680,7 @@ describe('Night dino contrast', () => {
       );
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         dinoNightBrightness(),
         GAME_CONFIG.NIGHT_DINO_BRIGHTNESS,
@@ -1695,13 +1711,13 @@ describe('Night dino contrast', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         dinoNightBrightness(),
         1,
         'reduced motion keeps the day sprite while the sky is still fading'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       game.animFrame = 0;
       assertEquals(
         dinoNightBrightness(),
@@ -1763,11 +1779,11 @@ describe('Night dino contrast', () => {
       assertEquals(filtersDuringSpriteDraw()[0], 'none', 'day sprites are not brightened');
       assertEquals(ctx.filter, 'none', 'a day draw leaves the filter alone');
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       ctx.filter = 'none';
       assertEquals(filtersDuringSpriteDraw()[0], 'none', 'twilight paint keeps the day sprite');
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       ctx.filter = 'contrast(2)';
       const seen = filtersDuringSpriteDraw();
       assertEquals(seen.length, 1, 'the dino is still one sprite');
@@ -1812,7 +1828,7 @@ describe('Night dino contrast', () => {
       setQaFlag('spriteRex', true); // the sprite Rex, not the jointed one (M9)
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       dino.isJumping = true;
       // A loaded browser image's naturalWidth is a getter, so shadow it.
       Object.defineProperty(dino.image, 'naturalWidth', {
@@ -1916,24 +1932,24 @@ describe('Night cloud dim', () => {
       game.mode = MODES.UPDATED;
       game.score = 0;
       assertEquals(cloudPaintAlpha(), dayPeak, 'day Updated keeps the quieter day cloud');
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       assertEquals(
         cloudPaintAlpha(),
         dayPeak,
         'the ease starts with the sky, still the quieter day cloud at the boundary'
       );
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const mid = dayPeak + (GAME_CONFIG.NIGHT_CLOUD_ALPHA - dayPeak) * 0.5;
       assert(
         Math.abs(cloudPaintAlpha() - mid) < 1e-9,
         'mid-twilight is halfway from the quieter day cloud to the night dim'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assert(
         cloudPaintAlpha() < dayPeak && cloudPaintAlpha() > GAME_CONFIG.NIGHT_CLOUD_ALPHA,
         'one point before night is still easing, not snapped'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         cloudPaintAlpha(),
         GAME_CONFIG.NIGHT_CLOUD_ALPHA,
@@ -1949,7 +1965,7 @@ describe('Night cloud dim', () => {
       game.mode = MODES.DAILY;
       game.score = 0;
       assertEquals(cloudPaintAlpha(), dayPeak, 'Daily shares the quieter Updated day cloud');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         cloudPaintAlpha(),
         GAME_CONFIG.NIGHT_CLOUD_ALPHA,
@@ -1959,7 +1975,7 @@ describe('Night cloud dim', () => {
       game.mode = MODES.CLASSIC;
       game.score = 0;
       assertEquals(cloudPaintAlpha(), 1, 'Classic day clouds stay as they are');
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(cloudPaintAlpha(), 1, 'Classic twilight clouds stay as they are');
       game.score = 1000;
       assertEquals(cloudPaintAlpha(), 1, 'Classic night clouds stay as they are');
@@ -1978,19 +1994,19 @@ describe('Night cloud dim', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         cloudPaintAlpha(),
         GAME_CONFIG.DAY_CLOUD_ALPHA,
         'reduced motion keeps the quieter day cloud while the sky is still day'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(
         cloudPaintAlpha(),
         GAME_CONFIG.DAY_CLOUD_ALPHA,
         'reduced motion does not run the twilight ease'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         cloudPaintAlpha(),
         GAME_CONFIG.NIGHT_CLOUD_ALPHA,
@@ -2034,7 +2050,7 @@ describe('Night cloud dim', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_CLOUD_ALPHA: 0.2 }, () => {
         assertEquals(
           cloudPaintAlpha(),
@@ -2055,7 +2071,7 @@ describe('Night cloud dim', () => {
           'day clouds ignore the night override'
         );
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_CLOUD_ALPHA: 'soft' }, () => {
         assertEquals(
           cloudPaintAlpha(),
@@ -2091,7 +2107,7 @@ describe('Night cloud dim', () => {
         GAME_CONFIG.DAY_CLOUD_ALPHA,
         'clearing the override returns the configured day peak'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ DAY_CLOUD_ALPHA: 0.4 }, () => {
         assertEquals(
           cloudPaintAlpha(),
@@ -2188,7 +2204,7 @@ describe('Night cloud dim', () => {
       setQaFlag('night', false);
       initClouds();
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       drawClouds();
       assertEquals(
         fills,
@@ -2236,7 +2252,7 @@ describe('Night cloud dim', () => {
       assertEquals(ctx.globalAlpha, 1, 'a day draw leaves the obstacle lane alone');
       assertEquals(ctx.fillStyle, PALETTES.desert.cloud, 'day ink is the palette cloud colour');
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       ctx.globalAlpha = 0.8;
       const night = alphasDuringCloudPaint();
       assertEquals(night.length, day.length, 'night still paints the same circles');
@@ -2383,24 +2399,24 @@ describe('Night ground cool', () => {
       game.mode = MODES.UPDATED;
       game.score = 0;
       assertEquals(groundPaintAlpha(), 1, 'day Updated keeps the day-bright ground');
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       assertEquals(
         groundPaintAlpha(),
         1,
         'the ease starts with the sky, still day-bright at the boundary'
       );
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const mid = 1 + (GAME_CONFIG.NIGHT_GROUND_ALPHA - 1) * 0.5;
       assert(
         Math.abs(groundPaintAlpha() - mid) < 1e-9,
         'mid-twilight is halfway from day-bright to the night cool'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assert(
         groundPaintAlpha() < 1 && groundPaintAlpha() > GAME_CONFIG.NIGHT_GROUND_ALPHA,
         'one point before night is still easing, not snapped'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         groundPaintAlpha(),
         GAME_CONFIG.NIGHT_GROUND_ALPHA,
@@ -2414,7 +2430,7 @@ describe('Night ground cool', () => {
       );
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         groundPaintAlpha(),
         GAME_CONFIG.NIGHT_GROUND_ALPHA,
@@ -2424,7 +2440,7 @@ describe('Night ground cool', () => {
       game.mode = MODES.CLASSIC;
       game.score = 0;
       assertEquals(groundPaintAlpha(), 1, 'Classic day ground stays as it is');
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(groundPaintAlpha(), 1, 'Classic twilight ground stays as it is');
       game.score = 1000;
       assertEquals(groundPaintAlpha(), 1, 'Classic night ground stays as it is');
@@ -2443,15 +2459,15 @@ describe('Night ground cool', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         groundPaintAlpha(),
         1,
         'reduced motion keeps day-bright ground while the sky is still day'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(groundPaintAlpha(), 1, 'reduced motion does not run the twilight ease');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         groundPaintAlpha(),
         GAME_CONFIG.NIGHT_GROUND_ALPHA,
@@ -2495,7 +2511,7 @@ describe('Night ground cool', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_GROUND_ALPHA: 0.4 }, () => {
         assertEquals(
           groundPaintAlpha(),
@@ -2512,7 +2528,7 @@ describe('Night ground cool', () => {
       withTuning({ NIGHT_GROUND_ALPHA: 0.4 }, () => {
         assertEquals(groundPaintAlpha(), 1, 'day ground ignores the night override');
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_GROUND_ALPHA: 'soft' }, () => {
         assertEquals(
           groundPaintAlpha(),
@@ -2563,7 +2579,7 @@ describe('Night ground cool', () => {
       assertEquals(game.groundX, -40, 'painting ground does not scroll it');
 
       seen.length = 0;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       ctx.globalAlpha = 0.8;
       drawGround();
       assertEquals(seen.length, 2, 'night still blits the same two tiles');
@@ -2678,7 +2694,8 @@ describe('Colour tints (Updated and Daily)', () => {
 
   it('the dusk glow and ground warmth build slowly through the day', () => {
     let lastAlpha = 0;
-    for (const score of [60, 150, 240, GAME_CONFIG.DAY_NIGHT_START]) {
+    for (const part of [0.2, 0.5, 0.8, 1]) {
+      const score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START * part, MODES.UPDATED);
       withTintState(MODES.UPDATED, score, false, () => {
         const tint = skyGlowTint();
         assert(tint && tint.alpha > lastAlpha, `glow grows at score ${score}`);
@@ -2686,23 +2703,33 @@ describe('Colour tints (Updated and Daily)', () => {
         lastAlpha = tint.alpha;
       });
     }
-    withTintState(MODES.UPDATED, GAME_CONFIG.DAY_NIGHT_START, false, () => {
-      assertEquals(skyGlowTint().alpha, GAME_CONFIG.DUSK_GLOW_ALPHA, 'full dusk at twilight');
-      assertEquals(groundTintColor(), GAME_CONFIG.DUSK_GROUND_COLOR, 'ground fully warmed');
-    });
-    withTintState(MODES.UPDATED, GAME_CONFIG.DAY_NIGHT_START / 2, false, () => {
-      const mid = groundTintColor();
-      assert(mid !== '#535353' && mid !== GAME_CONFIG.DUSK_GROUND_COLOR, 'halfway is in between');
-    });
+    withTintState(
+      MODES.UPDATED,
+      scoreAtLight(GAME_CONFIG.DAY_NIGHT_START, MODES.UPDATED),
+      false,
+      () => {
+        assertEquals(skyGlowTint().alpha, GAME_CONFIG.DUSK_GLOW_ALPHA, 'full dusk at twilight');
+        assertEquals(groundTintColor(), GAME_CONFIG.DUSK_GROUND_COLOR, 'ground fully warmed');
+      }
+    );
+    withTintState(
+      MODES.UPDATED,
+      scoreAtLight(GAME_CONFIG.DAY_NIGHT_START / 2, MODES.UPDATED),
+      false,
+      () => {
+        const mid = groundTintColor();
+        assert(mid !== '#535353' && mid !== GAME_CONFIG.DUSK_GROUND_COLOR, 'halfway is in between');
+      }
+    );
   });
 
   it('twilight turns the glow and ground to the night colours', () => {
-    withTintState(MODES.UPDATED, 350, false, () => {
+    withTintState(MODES.UPDATED, scoreAtLight(350, MODES.UPDATED), false, () => {
       const tint = skyGlowTint();
       assert(tint.color !== GAME_CONFIG.DUSK_GLOW_COLOR, 'mid-twilight has left dusk');
       assert(tint.color !== GAME_CONFIG.NIGHT_GLOW_COLOR, 'mid-twilight is not yet night');
     });
-    withTintState(MODES.DAILY, GAME_CONFIG.DAY_NIGHT_END, false, () => {
+    withTintState(MODES.DAILY, scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.DAILY), false, () => {
       const tint = skyGlowTint();
       assertEquals(tint.color, GAME_CONFIG.NIGHT_GLOW_COLOR, 'night glow colour');
       assertEquals(tint.alpha, GAME_CONFIG.NIGHT_GLOW_ALPHA, 'night glow alpha');
@@ -2711,7 +2738,11 @@ describe('Colour tints (Updated and Daily)', () => {
   });
 
   it('reduced motion holds the day look, then snaps to night', () => {
-    for (const score of [150, GAME_CONFIG.DAY_NIGHT_START, GAME_CONFIG.DAY_NIGHT_END - 1]) {
+    for (const score of [
+      150,
+      scoreAtLight(GAME_CONFIG.DAY_NIGHT_START),
+      scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1),
+    ]) {
       withTintState(MODES.UPDATED, score, true, () => {
         assertEquals(skyGlowTint(), null, `no slow glow at score ${score}`);
         assertEquals(
@@ -2721,20 +2752,30 @@ describe('Colour tints (Updated and Daily)', () => {
         );
       });
     }
-    withTintState(MODES.UPDATED, GAME_CONFIG.DAY_NIGHT_END, true, () => {
-      assertEquals(skyGlowTint().color, GAME_CONFIG.NIGHT_GLOW_COLOR, 'snaps to the night glow');
-      assertEquals(groundTintColor(), GAME_CONFIG.NIGHT_GROUND_COLOR, 'snaps to night ground');
-    });
+    withTintState(
+      MODES.UPDATED,
+      scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.UPDATED),
+      true,
+      () => {
+        assertEquals(skyGlowTint().color, GAME_CONFIG.NIGHT_GLOW_COLOR, 'snaps to the night glow');
+        assertEquals(groundTintColor(), GAME_CONFIG.NIGHT_GROUND_COLOR, 'snaps to night ground');
+      }
+    );
   });
 
   it('a bad tuned colour or alpha falls back to the default', () => {
     const orig = window.GAME_TUNING;
     window.GAME_TUNING = { DUSK_GROUND_COLOR: 'orange', DUSK_GLOW_ALPHA: 7 };
     try {
-      withTintState(MODES.UPDATED, GAME_CONFIG.DAY_NIGHT_START, false, () => {
-        assertEquals(groundTintColor(), GAME_CONFIG.DUSK_GROUND_COLOR, 'colour falls back');
-        assertEquals(skyGlowTint().alpha, GAME_CONFIG.DUSK_GLOW_ALPHA, 'alpha falls back');
-      });
+      withTintState(
+        MODES.UPDATED,
+        scoreAtLight(GAME_CONFIG.DAY_NIGHT_START, MODES.UPDATED),
+        false,
+        () => {
+          assertEquals(groundTintColor(), GAME_CONFIG.DUSK_GROUND_COLOR, 'colour falls back');
+          assertEquals(skyGlowTint().alpha, GAME_CONFIG.DUSK_GLOW_ALPHA, 'alpha falls back');
+        }
+      );
     } finally {
       window.GAME_TUNING = orig;
     }
@@ -2924,36 +2965,64 @@ describe('Colour table', () => {
   it('daylight is 1 by day, eases out across twilight and is 0 at night', () => {
     const at = (score, reduced) => inMode(MODES.UPDATED, score, reduced, () => daylight());
     assertEquals(at(0, false), 1, 'full light at the start');
-    assertEquals(at(GAME_CONFIG.DAY_NIGHT_START, false), 1, 'still full as twilight starts');
-    assertEquals(at(350, false), 0.5, 'half way through twilight');
-    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, false), 0, 'none at night');
-    assertEquals(at(350, true), 1, 'reduced motion holds the day');
-    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, true), 0, 'then snaps to night');
+    assertEquals(
+      at(scoreAtLight(GAME_CONFIG.DAY_NIGHT_START, MODES.UPDATED), false),
+      1,
+      'still full as twilight starts'
+    );
+    assertEquals(at(scoreAtLight(350, MODES.UPDATED), false), 0.5, 'half way through twilight');
+    assertEquals(
+      at(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.UPDATED), false),
+      0,
+      'none at night'
+    );
+    assertEquals(at(scoreAtLight(350, MODES.UPDATED), true), 1, 'reduced motion holds the day');
+    assertEquals(
+      at(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.UPDATED), true),
+      0,
+      'then snaps to night'
+    );
   });
 
   it('the sun sinks and fades with the score, and reduced motion holds it still', () => {
     const at = (score, reduced) => inMode(MODES.UPDATED, score, reduced, () => sunPaint());
     const start = at(0, false);
-    const later = at(200, false);
-    const twilight = at(350, false);
+    const later = at(scoreAtLight(200, MODES.UPDATED), false);
+    const twilight = at(scoreAtLight(350, MODES.UPDATED), false);
     assertEquals(start.color, PALETTES.desert.sun, 'the sun is the palette accent');
     assertEquals(start.alpha, PALETTES.desert.sunAlpha, 'full strength at the start');
     assert(later.y > start.y, 'it sinks as the day goes on');
     assertEquals(later.x, start.x, 'it never slides sideways');
     assert(twilight.alpha < later.alpha, 'it fades across twilight');
-    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, false), null, 'gone at night');
+    assertEquals(
+      at(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.UPDATED), false),
+      null,
+      'gone at night'
+    );
     assert(
       twilight.y + 15 < GAME_CONFIG.CANVAS_H * 0.6,
       'even at its lowest the disc stays up in the sky, above the obstacle lane'
     );
-    assertEquals(at(250, true).y, start.y, 'reduced motion holds it still');
-    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, true), null, 'and drops it at nightfall');
+    assertEquals(
+      at(scoreAtLight(250, MODES.UPDATED), true).y,
+      start.y,
+      'reduced motion holds it still'
+    );
+    assertEquals(
+      at(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.UPDATED), true),
+      null,
+      'and drops it at nightfall'
+    );
   });
 
   it('clouds ease from the palette colour to the night puff', () => {
     const at = (score) => inMode(MODES.UPDATED, score, false, () => cloudPaintColor());
     assertEquals(at(0), PALETTES.desert.cloud, 'palette cloud by day');
-    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END), GAME_CONFIG.CLOUD_COLOR, 'night puff at night');
+    assertEquals(
+      at(scoreAtLight(GAME_CONFIG.DAY_NIGHT_END, MODES.UPDATED)),
+      GAME_CONFIG.CLOUD_COLOR,
+      'night puff at night'
+    );
   });
 
   it('every cactus shape is drawn from the tinted copy: single, tall and cluster', () => {
@@ -3081,7 +3150,7 @@ describe('Eras', () => {
   });
 
   it('the sky, hills and ground follow the era; Daily shares it', () => {
-    const score = second().from + ERA_FADE;
+    const score = second().from + ERA_FADE + ERA_DAWN + ERA_MORNING; // the canyon's noon
     for (const mode of [MODES.UPDATED, MODES.DAILY]) {
       eraState(mode, score, true, () => {
         assertEquals(getBackgroundColor(score), PALETTES.canyon.sky, mode + ' sky');
@@ -3089,6 +3158,137 @@ describe('Eras', () => {
         assertEquals(groundTintColor(), PALETTES.canyon.ground, mode + ' ground line');
         assertEquals(sunPaint().color, PALETTES.canyon.sun, mode + ' sun');
       });
+    }
+  });
+
+  it('each era has its own day: night falls before the next era and dawn follows', () => {
+    const dusk = GAME_CONFIG.DAY_NIGHT_START;
+    const night = GAME_CONFIG.DAY_NIGHT_END;
+    assertEquals(eraLightScore(0), 0, 'a run starts at clear noon');
+    for (let i = 1; i < ERAS.length; i++) {
+      const from = ERAS[i].from;
+      const id = ERAS[i].id;
+      assert(from - ERAS[i - 1].from >= 200, id + ': the era before is long enough for a day');
+      const twilightAt = from - ERA_NIGHT_LEAD - ERA_TWILIGHT;
+      assertEquals(eraLightScore(twilightAt), dusk, id + ': twilight starts at full dusk glow');
+      assertEquals(eraLightScore(twilightAt + ERA_TWILIGHT / 2), (dusk + night) / 2, id + ': dims');
+      assertEquals(eraLightScore(from - ERA_NIGHT_LEAD), night, id + ': night before the change');
+      assertEquals(eraLightScore(from - 0.01), night, id + ': still night as the era ends');
+      assertEquals(eraLightScore(from), night, id + ': the era opens in the dark');
+      assertEquals(eraLightScore(from + ERA_FADE), night, id + ': dark until the colours are in');
+      assertEquals(
+        eraLightScore(from + ERA_FADE + ERA_DAWN / 2),
+        (dusk + night) / 2,
+        id + ': dawn brightens'
+      );
+      assertEquals(eraLightScore(from + ERA_FADE + ERA_DAWN), dusk, id + ': sunrise glow');
+      assertEquals(
+        eraLightScore(from + ERA_FADE + ERA_DAWN + ERA_MORNING),
+        0,
+        id + ': the glow clears by noon'
+      );
+    }
+  });
+
+  it('the light never jumps from one point of score to the next', () => {
+    let last = eraLightScore(0);
+    for (let score = 0.25; score <= 2000; score += 0.25) {
+      const now = eraLightScore(score);
+      assert(Math.abs(now - last) <= 4, 'smooth at score ' + score + ': ' + last + ' to ' + now);
+      assert(now >= 0 && now <= GAME_CONFIG.DAY_NIGHT_END, 'on the scale at score ' + score);
+      last = now;
+    }
+  });
+
+  it('after the last era the day keeps turning every ERA_DAY_LENGTH points', () => {
+    const lastFrom = ERAS[ERAS.length - 1].from;
+    const noon = ERA_FADE + ERA_DAWN + ERA_MORNING;
+    for (const lap of [0, 1, 4]) {
+      const at = lastFrom + lap * ERA_DAY_LENGTH;
+      assertEquals(eraLightScore(at + noon), 0, 'noon on lap ' + lap);
+      assertEquals(eraLightScore(at + ERA_DAY_LENGTH - 1), GAME_CONFIG.DAY_NIGHT_END, 'then night');
+    }
+  });
+
+  it("the colours change in the dark, and the sky follows the era's day in Updated and Daily", () => {
+    for (const mode of [MODES.UPDATED, MODES.DAILY]) {
+      for (let i = 1; i < ERAS.length; i++) {
+        const from = ERAS[i].from;
+        for (const score of [from - 1, from, from + ERA_FADE / 2, from + ERA_FADE]) {
+          eraState(mode, score, false, () => {
+            assertEquals(getBackgroundColor(score), '#1a1a2e', mode + ' night sky at ' + score);
+            assertEquals(daylight(), 0, mode + ' no daylight at ' + score);
+          });
+        }
+        const noon = from + ERA_FADE + ERA_DAWN + ERA_MORNING;
+        eraState(mode, noon, false, () => {
+          assertEquals(getBackgroundColor(noon), PALETTES[ERAS[i].id].sky, mode + ' day sky');
+          assertEquals(daylight(), 1, mode + ' full daylight at noon');
+          assertEquals(skyGlowTint(), null, mode + ' no glow at noon');
+        });
+      }
+    }
+  });
+
+  it('Classic keeps its one night: the raw score, and it never ends', () => {
+    eraState(MODES.CLASSIC, 0, false, () => {
+      for (const score of [0, 150, 299, 350, 400, 620, 1000, 2400]) {
+        assertEquals(scoreForNightSky(score), score, 'Classic reads the raw score at ' + score);
+      }
+      assertEquals(getBackgroundColor(2400), '#1a1a2e', 'Classic is still night far into a run');
+    });
+  });
+
+  it('?qaNight=1 still holds full night at any score', () => {
+    eraState(MODES.UPDATED, 0, false, () => {
+      setQaFlag('night', true);
+      try {
+        for (const score of [0, 100, 340, 600]) {
+          assert(scoreForNightSky(score) >= GAME_CONFIG.DAY_NIGHT_END, 'night at ' + score);
+        }
+      } finally {
+        setQaFlag('night', false);
+      }
+    });
+  });
+
+  it('the stars leave at dawn and a fresh field comes with the next night', () => {
+    const origMode = game.mode;
+    const step = () => {
+      game.state = STATE.RUNNING;
+      game.obstacles.length = 0;
+      gameLoop();
+      cancelAnimationFrame(game.animationFrameId);
+    };
+    try {
+      setReducedMotion(false);
+      game.mode = MODES.UPDATED;
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+      game.graceFrames = 0;
+      const from = second().from;
+      game.score = from - 5;
+      step();
+      assert(game.starsInitialised, 'stars are out in the night before the era change');
+      for (let i = 0; i < 60; i++) step();
+      game.score = from + ERA_FADE + ERA_DAWN / 2;
+      step();
+      assert(game.starsInitialised, 'still there at dawn');
+      const dawn = starPaintAlpha();
+      assert(dawn > 0 && dawn < GAME_CONFIG.NIGHT_STAR_ALPHA, 'but fading with the dark');
+      game.score = from + ERA_FADE + ERA_DAWN + ERA_MORNING;
+      step();
+      assert(!game.starsInitialised, 'put away by day');
+      assertEquals(game.stars.length, 0, 'no stars kept');
+      game.score = ERAS[2].from - 5;
+      step();
+      assert(game.starsInitialised, 'and back for the next night');
+      assertEquals(game.stars.length, GAME_CONFIG.STAR_COUNT, 'a full field again');
+      assertEquals(game.starFadeFrames, 1, 'fading in from the start');
+    } finally {
+      game.mode = origMode;
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
     }
   });
 

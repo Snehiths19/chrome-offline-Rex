@@ -17,6 +17,13 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.palette = palette;
   global.ERAS = ERAS;
   global.ERA_FADE = ERA_FADE;
+  global.eraLightScore = eraLightScore;
+  global.scoreForNightSky = scoreForNightSky;
+  global.ERA_DAWN = ERA_DAWN;
+  global.ERA_MORNING = ERA_MORNING;
+  global.ERA_TWILIGHT = ERA_TWILIGHT;
+  global.ERA_NIGHT_LEAD = ERA_NIGHT_LEAD;
+  global.ERA_DAY_LENGTH = ERA_DAY_LENGTH;
   global.eraAt = eraAt;
   global.daylight = daylight;
   global.sunPaint = sunPaint;

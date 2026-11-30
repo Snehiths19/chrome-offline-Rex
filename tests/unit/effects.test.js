@@ -1253,19 +1253,19 @@ describe('Night land dust', () => {
         'a day landing kicks brown dust'
       );
 
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       assertEquals(
         landDustColor(DAY_DUST),
         DAY_DUST,
         'the ease starts with the sky, still brown at the boundary'
       );
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const mid = landDustColor(DAY_DUST);
       assert(mid !== DAY_DUST && mid !== night, 'mid-twilight is between brown and night dust');
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       const almost = landDustColor(DAY_DUST);
       assert(almost !== night, 'one point before night is still easing, not snapped');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(landDustColor(DAY_DUST), night, 'full night holds the cool dust');
       assert(
         liveColors('jump').every((c) => c === night),
@@ -1279,7 +1279,7 @@ describe('Night land dust', () => {
       assertEquals(landDustColor(DAY_DUST), night, 'later night keeps the same cool dust');
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(landDustColor(DAY_DUST), night, 'Daily shares the Updated night dust');
       assert(
         liveColors('land').every((c) => c === night),
@@ -1307,19 +1307,19 @@ describe('Night land dust', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         landDustColor(DAY_DUST),
         DAY_DUST,
         'reduced motion keeps brown dust while the sky is still changing'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(
         landDustColor(DAY_DUST),
         DAY_DUST,
         'reduced motion does not run the twilight ease'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         landDustColor(DAY_DUST),
         GAME_CONFIG.NIGHT_LAND_DUST_COLOR,
@@ -1380,7 +1380,7 @@ describe('Night land dust', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_LAND_DUST_COLOR: '#556677' }, () => {
         assertEquals(
           landDustColor(DAY_DUST),
@@ -1401,7 +1401,7 @@ describe('Night land dust', () => {
       withTuning({ NIGHT_LAND_DUST_COLOR: '#556677' }, () => {
         assertEquals(landDustColor(DAY_DUST), DAY_DUST, 'day dust ignores the night override');
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_LAND_DUST_COLOR: 'dust' }, () => {
         assertEquals(
           landDustColor(DAY_DUST),
@@ -1530,7 +1530,7 @@ describe('Night land dust', () => {
         assertEquals(p.life, Particles.KINDS.land.life, 'a day landing keeps the day life');
       });
 
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const jumpMid =
         Particles.KINDS.jump.alpha +
         (GAME_CONFIG.NIGHT_JUMP_DUST_ALPHA - Particles.KINDS.jump.alpha) * 0.5;
@@ -1557,7 +1557,7 @@ describe('Night land dust', () => {
         assert(Math.abs(p.alpha - landMid) < 1e-9, 'mid-twilight eases the landing peak');
       });
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       burst = liveBurst('jump');
       assertEquals(
         burst.n,
@@ -1612,7 +1612,7 @@ describe('Night land dust', () => {
       });
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       burst = liveBurst('land');
       assertEquals(
         burst.n,
@@ -1633,7 +1633,7 @@ describe('Night land dust', () => {
       });
 
       game.mode = MODES.CLASSIC;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(liveBurst('jump').n, 0, 'Classic still emits no jump dust');
       assertEquals(liveBurst('land').n, 0, 'Classic still emits no land dust');
       assertEquals(rngCalls, 0, 'quieter night dust does not consume the run seed');
@@ -1654,7 +1654,7 @@ describe('Night land dust', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const burstMid = liveBurst('land');
       assertEquals(
         burstMid.n,
@@ -1673,7 +1673,7 @@ describe('Night land dust', () => {
           'reduced motion during twilight still halves the day life'
         );
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       const burst = liveBurst('land');
       const nightCount = Math.max(1, Math.round(GAME_CONFIG.NIGHT_LAND_DUST_COUNT * 0.25));
       const nightLife = Math.max(2, Math.round(GAME_CONFIG.NIGHT_LAND_DUST_LIFE * 0.5));
@@ -1708,7 +1708,7 @@ describe('Night land dust', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning(
         {
           NIGHT_JUMP_DUST_ALPHA: 0.22,
@@ -1752,7 +1752,7 @@ describe('Night land dust', () => {
           assertEquals(p.alpha, Particles.KINDS.jump.alpha, 'day peak ignores the night override');
         });
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning(
         {
           NIGHT_JUMP_DUST_ALPHA: 2,
@@ -1821,7 +1821,7 @@ describe('Night land dust', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       for (const kind of ['trail', 'collision', 'confetti', 'plateau', 'plateauQa']) {
         const colors = liveColors(kind);
         assert(colors.length > 0, kind + ' still emits at night');
@@ -1956,13 +1956,13 @@ describe('Night milestone tint', () => {
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA,
         'day Updated keeps the day peak'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA,
         'the ease starts with the sky, still the day peak at the boundary'
       );
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const mid =
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA +
         (GAME_CONFIG.NIGHT_SKY_TINT_PEAK_ALPHA - GAME_CONFIG.SKY_TINT_PEAK_ALPHA) * 0.5;
@@ -1970,13 +1970,13 @@ describe('Night milestone tint', () => {
         Math.abs(skyTintPeakAlpha() - mid) < 1e-9,
         'mid-twilight is halfway from the day peak to the night peak'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assert(
         skyTintPeakAlpha() < GAME_CONFIG.SKY_TINT_PEAK_ALPHA &&
           skyTintPeakAlpha() > GAME_CONFIG.NIGHT_SKY_TINT_PEAK_ALPHA,
         'one point before night is still easing, not snapped'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.NIGHT_SKY_TINT_PEAK_ALPHA,
@@ -1990,7 +1990,7 @@ describe('Night milestone tint', () => {
       );
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.NIGHT_SKY_TINT_PEAK_ALPHA,
@@ -2004,7 +2004,7 @@ describe('Night milestone tint', () => {
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA,
         'Classic day peak stays the day value'
       );
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA,
@@ -2031,19 +2031,19 @@ describe('Night milestone tint', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA,
         'reduced motion keeps the day peak while the sky is still day'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.SKY_TINT_PEAK_ALPHA,
         'reduced motion does not run the twilight ease'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         skyTintPeakAlpha(),
         GAME_CONFIG.NIGHT_SKY_TINT_PEAK_ALPHA,
@@ -2091,7 +2091,7 @@ describe('Night milestone tint', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_SKY_TINT_PEAK_ALPHA: 0.02 }, () => {
         assertEquals(
           skyTintPeakAlpha(),
@@ -2108,7 +2108,7 @@ describe('Night milestone tint', () => {
       withTuning({ NIGHT_SKY_TINT_PEAK_ALPHA: 0.02, SKY_TINT_PEAK_ALPHA: 0.2 }, () => {
         assertEquals(skyTintPeakAlpha(), 0.2, 'day flash keeps the day peak override');
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ SKY_TINT_PEAK_ALPHA: 0.2 }, () => {
         assertEquals(
           skyTintPeakAlpha(),
@@ -2175,7 +2175,7 @@ describe('Night milestone tint', () => {
         'the tint does not consume the milestone timer'
       );
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       const night = paintedTint();
       const nightGold = night.fillStyles.find(
         (s) => typeof s === 'string' && s.indexOf('rgba(255, 215, 0') === 0
@@ -2189,7 +2189,7 @@ describe('Night milestone tint', () => {
       assertEquals(night.rects.length, 1, 'night wash is still one full-canvas fill');
       assertEquals(
         game.score,
-        GAME_CONFIG.DAY_NIGHT_END,
+        scoreAtLight(GAME_CONFIG.DAY_NIGHT_END),
         'painting the night wash does not move the score'
       );
       assertEquals(game.currentSpeed, origSpeed, 'night paint does not change speed');
@@ -2204,7 +2204,7 @@ describe('Night milestone tint', () => {
       assertEquals(rngCalls, 0, 'skipping Classic paint does not consume the run seed');
 
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       setReducedMotion(true);
       const reduced = paintedTint();
       assertEquals(reduced.fillStyles.length, 0, 'reduced motion still suppresses the tint');
@@ -2319,25 +2319,25 @@ describe('Night death flash', () => {
       game.mode = MODES.UPDATED;
       game.score = 0;
       assertEquals(deathFlashPeakAlpha(), dayPeak, 'day Updated uses the quieter day blink');
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       assertEquals(
         deathFlashPeakAlpha(),
         dayPeak,
         'the ease starts with the sky, still the quieter day blink at the boundary'
       );
-      game.score = 350;
+      game.score = scoreAtLight(350);
       const mid = dayPeak + (GAME_CONFIG.NIGHT_DEATH_FLASH_PEAK_ALPHA - dayPeak) * 0.5;
       assert(
         Math.abs(deathFlashPeakAlpha() - mid) < 1e-9,
         'mid-twilight is halfway from the day blink to the night peak'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assert(
         deathFlashPeakAlpha() < GAME_CONFIG.DAY_DEATH_FLASH_PEAK_ALPHA &&
           deathFlashPeakAlpha() > GAME_CONFIG.NIGHT_DEATH_FLASH_PEAK_ALPHA,
         'one point before night is still easing, not snapped'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         deathFlashPeakAlpha(),
         GAME_CONFIG.NIGHT_DEATH_FLASH_PEAK_ALPHA,
@@ -2351,7 +2351,7 @@ describe('Night death flash', () => {
       );
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         deathFlashPeakAlpha(),
         GAME_CONFIG.NIGHT_DEATH_FLASH_PEAK_ALPHA,
@@ -2361,7 +2361,7 @@ describe('Night death flash', () => {
       game.mode = MODES.CLASSIC;
       game.score = 0;
       assertEquals(deathFlashPeakAlpha(), 1, 'Classic day blink stays the day value');
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(deathFlashPeakAlpha(), 1, 'Classic twilight blink stays the day value');
       game.score = 1000;
       assertEquals(deathFlashPeakAlpha(), 1, 'Classic night blink stays the day value');
@@ -2380,19 +2380,19 @@ describe('Night death flash', () => {
       setQaFlag('night', false);
       game.mode = MODES.UPDATED;
       setReducedMotion(true);
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertEquals(
         deathFlashPeakAlpha(),
         GAME_CONFIG.DAY_DEATH_FLASH_PEAK_ALPHA,
         'reduced motion keeps the quieter day blink while the sky is still day'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END - 1;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END - 1);
       assertEquals(
         deathFlashPeakAlpha(),
         GAME_CONFIG.DAY_DEATH_FLASH_PEAK_ALPHA,
         'reduced motion does not run the twilight ease'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertEquals(
         deathFlashPeakAlpha(),
         GAME_CONFIG.NIGHT_DEATH_FLASH_PEAK_ALPHA,
@@ -2440,7 +2440,7 @@ describe('Night death flash', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       game.mode = MODES.UPDATED;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ NIGHT_DEATH_FLASH_PEAK_ALPHA: 0.05 }, () => {
         assertEquals(
           deathFlashPeakAlpha(),
@@ -2473,7 +2473,7 @@ describe('Night death flash', () => {
         GAME_CONFIG.DAY_DEATH_FLASH_PEAK_ALPHA,
         'clearing the day override returns the configured day peak'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ DAY_DEATH_FLASH_PEAK_ALPHA: 0.7 }, () => {
         assertEquals(
           deathFlashPeakAlpha(),
@@ -2496,7 +2496,7 @@ describe('Night death flash', () => {
           'an out-of-range day override falls back to the configured peak'
         );
       });
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ DEATH_FLASH_FRAMES: 3 }, () => {
         assertEquals(
           deathFlashPeakAlpha(),
@@ -2563,7 +2563,7 @@ describe('Night death flash', () => {
         'the paint does not consume the flash timer'
       );
 
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       const night = paintedFlash();
       const nightWhite = night.fillStyles.find(
         (s) => typeof s === 'string' && s.indexOf('rgba(255, 255, 255') === 0
@@ -2577,7 +2577,7 @@ describe('Night death flash', () => {
       assertEquals(night.rects.length, 1, 'night blink is still one full-canvas fill');
       assertEquals(
         game.score,
-        GAME_CONFIG.DAY_NIGHT_END,
+        scoreAtLight(GAME_CONFIG.DAY_NIGHT_END),
         'painting the night blink does not move the score'
       );
       assertEquals(game.currentSpeed, origSpeed, 'night paint does not change speed');
@@ -2727,7 +2727,7 @@ describe('Soft death shake', () => {
         GAME_CONFIG.DEATH_SHAKE_FREQ,
         'Classic day'
       );
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertWave(
         sampleShake(),
         GAME_CONFIG.DEATH_SHAKE_AMPLITUDE,
@@ -2758,9 +2758,9 @@ describe('Soft death shake', () => {
       assert(quietPeak <= QUIET_AMPLITUDE + 1e-9, 'the quiet peak is the 1px settle');
       assert(quietPeak > 0, 'the settle still moves');
       assert(quietPeak < classicPeak / 2, 'the settle stays under half the Classic yank');
-      game.score = 350;
+      game.score = scoreAtLight(350);
       assertWave(sampleShake(), QUIET_AMPLITUDE, QUIET_FREQ, 'Updated twilight');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertWave(sampleShake(), QUIET_AMPLITUDE, QUIET_FREQ, 'Updated night');
       game.score = 1000;
       assertWave(sampleShake(), QUIET_AMPLITUDE, QUIET_FREQ, 'Updated later night');
@@ -2768,7 +2768,7 @@ describe('Soft death shake', () => {
       game.mode = MODES.DAILY;
       game.score = 0;
       assertWave(sampleShake(), QUIET_AMPLITUDE, QUIET_FREQ, 'Daily day');
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       assertWave(sampleShake(), QUIET_AMPLITUDE, QUIET_FREQ, 'Daily night');
 
       setQaFlag('night', true);
@@ -2932,7 +2932,7 @@ describe('Soft death shake', () => {
       });
 
       game.mode = MODES.DAILY;
-      game.score = GAME_CONFIG.DAY_NIGHT_END;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ UPDATED_DEATH_SHAKE_AMPLITUDE: 0.25 }, () => {
         assertWave(sampleShake(), 0.25, QUIET_FREQ, 'Daily shares the Updated amplitude tune');
       });
@@ -4570,9 +4570,9 @@ describe('Quieter LEVEL label', () => {
     try {
       setReducedMotion(false);
       setQaFlag('night', false);
-      game.score = GAME_CONFIG.DAY_NIGHT_START;
       game.milestoneText = 'LEVEL 5';
       game.mode = MODES.UPDATED;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       const updated = paintLabel(GAME_CONFIG.MILESTONE_FRAMES);
       assertEquals(updated.calls[0].fill, '#ffffff', 'Updated night word stays white');
       assertEquals(
@@ -4581,6 +4581,7 @@ describe('Quieter LEVEL label', () => {
         'night uses the same quiet peak'
       );
       game.mode = MODES.CLASSIC;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
       const classic = paintLabel(GAME_CONFIG.MILESTONE_FRAMES);
       assertEquals(classic.calls[0].fill, '#ffffff', 'Classic night word stays white');
       assertEquals(classic.calls[0].alpha, 1, 'Classic night ink is unchanged');
