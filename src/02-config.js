@@ -770,7 +770,8 @@ const GAME_CONFIG = Object.freeze({
 //   rexFar   its far leg and arm
 //   rexInk   its eye and mouth line
 // `classic` is the original Chrome grey and the only row Classic ever uses.
-// `desert` is the "Tinted ink" look in Updated and Daily: a soft warm world,
+// `desert` and the rows after it are the "Tinted ink" look in Updated and
+// Daily, one row per era (ERAS below): a soft warm world,
 // with Rex and the cactus in a very dark green that stays the darkest thing
 // on screen. Night still falls on top of a row (the NIGHT_* keys above).
 // The `Colour table` tests check every row keeps Rex and the obstacles at
@@ -807,7 +808,35 @@ const PALETTES = Object.freeze({
     rexFar: '#323f2e',
     rexInk: '#2f2f2f',
   }),
+  canyon: Object.freeze({
+    sky: '#fdf0ea',
+    horizon: '#f6d0bc',
+    hill: '#ecbfaa',
+    cloud: '#ffffff',
+    sun: '#e0623c',
+    sunAlpha: 0.9,
+    sunHalo: 0.2,
+    ground: '#6e4b3d',
+    cactus: '#3f5a40',
+    bird: '#4b4f5c',
+    rex: Object.freeze(['#56644f', '#46543f', '#374432']),
+    rexFar: '#323f2e',
+    rexInk: '#2f2f2f',
+  }),
 });
+// --- Eras (Updated and Daily only) ---
+// The score is a journey: each era is a stretch of world with its own row of
+// PALETTES, entered at its `from` score. Scenery colours only: an era never
+// changes an obstacle's shape, the rules, the course or the score, and
+// nothing here is read by physics, spawning or scoring. The colours ease
+// from the last era's row to the new one over the first ERA_FADE points of
+// score; reduced motion snaps at `from`. Classic has no eras. Keep the list
+// in score order; a new era is a PALETTES row plus one line here.
+const ERAS = Object.freeze([
+  Object.freeze({ id: 'desert', from: 0, name: 'the desert' }),
+  Object.freeze({ id: 'canyon', from: 250, name: 'the canyon' }),
+]);
+const ERA_FADE = 20;
 // Where the sun sits by day, how far it sinks by nightfall, and its size.
 const SUN_X = 0.62;
 const SUN_Y = 0.3;
