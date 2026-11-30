@@ -99,6 +99,22 @@ function assertNotEquals(actual, unexpected, message = `Expected value not to be
 // differ, so a test reads the same in both.
 
 // The global object: `global` in Node, `window` in a browser.
+// A score at which the sky has a given light level, on the scale the
+// day-to-night eases read (0 noon, DAY_NIGHT_START full dusk, DAY_NIGHT_END
+// night). Classic reads the raw score. Updated and Daily count an era's own
+// day (eraLightScore), so this answers within the first era's day. Set
+// game.mode first, or pass the mode.
+function scoreAtLight(light, mode = game.mode) {
+  if (mode === MODES.CLASSIC) return light;
+  const start = GAME_CONFIG.DAY_NIGHT_START;
+  const end = GAME_CONFIG.DAY_NIGHT_END;
+  const nightAt = ERAS[1].from - ERA_NIGHT_LEAD;
+  const twilightAt = nightAt - ERA_TWILIGHT;
+  if (light >= end) return nightAt;
+  if (light >= start) return twilightAt + ((light - start) / (end - start)) * ERA_TWILIGHT;
+  return (light / start) * twilightAt;
+}
+
 const testGlobal = typeof globalThis !== 'undefined' ? globalThis : global;
 const IN_NODE = typeof process !== 'undefined' && !!(process.versions && process.versions.node);
 
@@ -217,6 +233,7 @@ if (IN_NODE) {
     testGlobal,
     IN_NODE,
     setPageQuery,
+    scoreAtLight,
     savePageQuery,
     stubElementStyle,
     restoreElementStyle,

@@ -64,7 +64,7 @@ const SCENES = [
     run: () => {
       window.__scene('updated', 7007);
       window.__untilRunning();
-      game.score = 200; // late day: the dusk glow and warm ground line
+      game.score = 150; // late in the desert's day: the dusk glow and warm ground line
       window.__step(60, true);
     },
   },
@@ -73,7 +73,25 @@ const SCENES = [
     run: () => {
       window.__scene('updated', 8008);
       window.__untilRunning();
-      game.score = 275; // the second era, its colours fully in
+      game.score = 350; // the second era, just past its noon
+      window.__step(60, true);
+    },
+  },
+  {
+    name: 'dawn',
+    run: () => {
+      window.__scene('updated', 8118);
+      window.__untilRunning();
+      game.score = 285; // the canyon's dawn: the night lifting off its colours
+      window.__step(60, true);
+    },
+  },
+  {
+    name: 'swamp',
+    run: () => {
+      window.__scene('updated', 9009);
+      window.__untilRunning();
+      game.score = 600; // the third era, just past its noon
       window.__step(60, true);
     },
   },

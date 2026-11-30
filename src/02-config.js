@@ -300,6 +300,12 @@ const GAME_CONFIG = Object.freeze({
   ]),
 
   // --- Day / Night ---
+  // The light scale every day-to-night ease reads: the dusk glow rises from
+  // 0 to DAY_NIGHT_START, twilight runs from there to DAY_NIGHT_END, and
+  // from DAY_NIGHT_END it is night. Classic puts the raw score on this
+  // scale, so its night arrives at 400 and stays. Updated and Daily put the
+  // era's time of day on it (eraLightScore), so a comment below that names
+  // these two keys means that point of the light, not that score.
   DAY_NIGHT_START: 300,
   DAY_NIGHT_END: 400,
   STAR_COUNT: 12,
@@ -853,6 +859,20 @@ const ERAS = Object.freeze([
   Object.freeze({ id: 'swamp', from: 500, name: 'the swamp' }),
 ]);
 const ERA_FADE = 20;
+// --- Night between eras (Updated and Daily only) ---
+// Each era has its own day, counted in points of score: a short night runs
+// across every era change, so the colours swap in the dark and the next era
+// opens at dawn. In order, from an era's start: the rest of the night (the
+// ERA_FADE points the colours take), dawn, a morning glow that clears by
+// noon, an afternoon whose dusk glow rises, twilight, then night for the
+// last ERA_NIGHT_LEAD points before the next era. The first era starts at
+// noon, as a run always has. After the last era's start the same day repeats
+// every ERA_DAY_LENGTH points. Visual only: see eraLightScore().
+const ERA_DAWN = 30;
+const ERA_MORNING = 40;
+const ERA_TWILIGHT = 50;
+const ERA_NIGHT_LEAD = 30;
+const ERA_DAY_LENGTH = 250;
 // Where the sun sits by day, how far it sinks by nightfall, and its size.
 const SUN_X = 0.62;
 const SUN_Y = 0.3;
@@ -1777,9 +1797,11 @@ function drawQaConfetti() {
 }
 
 // Score the night sky consults. The QA flag pretends night has fully arrived.
+// In Updated and Daily it is the era's time of day, not the raw score (see
+// eraLightScore); Classic keeps the raw score, so its night never ends.
 function scoreForNightSky(score) {
-  if (!qa.night) return score;
-  return score < GAME_CONFIG.DAY_NIGHT_END ? GAME_CONFIG.DAY_NIGHT_END : score;
+  if (qa.night) return score < GAME_CONFIG.DAY_NIGHT_END ? GAME_CONFIG.DAY_NIGHT_END : score;
+  return isUpdatedMode() ? eraLightScore(score) : score;
 }
 
 // Returns the rolled type, or the cluster type once per run when the QA flag

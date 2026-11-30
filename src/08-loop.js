@@ -333,6 +333,17 @@ function updateRunning() {
   if (game.starsInitialised && game.starFadeFrames < starFadeFrameCount()) {
     game.starFadeFrames++;
   }
+  // Day is back (Updated and Daily, after an era's dawn): put the stars away
+  // so the next night brings a fresh field in.
+  if (
+    game.starsInitialised &&
+    isUpdatedMode() &&
+    scoreForNightSky(game.score) < GAME_CONFIG.DAY_NIGHT_START
+  ) {
+    game.stars.length = 0;
+    game.starsInitialised = false;
+    game.starFadeFrames = 0;
+  }
 
   runFeatureUpdates(); // updateHills, updateClouds, Particles.update
   updateObstacles();
@@ -800,7 +811,7 @@ function qaHzLabel() {
 function drawQaHz() {
   if (!qa.hz) return;
   const label = qaHzLabel();
-  const night = game.score >= GAME_CONFIG.DAY_NIGHT_START;
+  const night = scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START;
   ctx.save();
   ctx.fillStyle = night ? 'rgba(26,26,46,0.72)' : 'rgba(255,255,255,0.72)';
   ctx.fillRect(4, 12, 112, 16);

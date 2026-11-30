@@ -419,7 +419,7 @@ describe('Live-tuning hook (PR-P3)', () => {
     const origMode = game.mode;
     const origScore = game.score;
     game.mode = MODES.UPDATED;
-    game.score = GAME_CONFIG.DAY_NIGHT_END;
+    game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
     try {
       withTuning({ NIGHT_OBSTACLE_BRIGHTNESS: 1.4 }, () => {
         assertEquals(
@@ -443,7 +443,7 @@ describe('Live-tuning hook (PR-P3)', () => {
     const origMode = game.mode;
     const origScore = game.score;
     game.mode = MODES.UPDATED;
-    game.score = GAME_CONFIG.DAY_NIGHT_END;
+    game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
     try {
       withTuning({ NIGHT_DINO_BRIGHTNESS: 1.5 }, () => {
         assertEquals(
@@ -525,8 +525,10 @@ describe('Live-tuning hook (PR-P3)', () => {
     game.starsInitialised = true;
     game.stars = [{ x: 1, y: 1 }];
     game.starFadeFrames = 2;
+    const origScore = game.score;
     try {
       game.mode = MODES.UPDATED;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       withTuning({ UPDATED_STAR_FADE_FRAMES: 4 }, () => {
         assertEquals(starFadeAlpha(), 0.5, 'halfway through an overridden Updated fade');
         assertEquals(
@@ -594,6 +596,7 @@ describe('Live-tuning hook (PR-P3)', () => {
         );
       });
     } finally {
+      game.score = origScore;
       game.mode = origMode;
       game.starsInitialised = origInit;
       game.stars = origStars;
@@ -1292,7 +1295,7 @@ describe('Page background writes (R4)', () => {
 
   it('resetGame clears the page background once, and the next run writes again', () => {
     withBody((body) => {
-      runFrames(5, () => GAME_CONFIG.DAY_NIGHT_END + 10);
+      runFrames(5, () => scoreAtLight(GAME_CONFIG.DAY_NIGHT_END) + 10);
       resetGame();
       stopLoop();
       assertEquals(body.style.background, '', 'reset clears the night page');

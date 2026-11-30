@@ -1304,7 +1304,7 @@ describe('QA death shake flag (?qaShake=1)', () => {
         assertEquals(game.currentSpeed, speedOff, mode + ' hold must not change speed');
         assertEquals(game.rng(), rngAfterOff, mode + ' hold must not consume the run seed');
 
-        game.score = GAME_CONFIG.DAY_NIGHT_END;
+        game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
         spy.calls.length = 0;
         tick();
         assertEquals(spy.calls.length, 1, mode + ' night still shifts once');
