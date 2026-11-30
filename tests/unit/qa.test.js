@@ -3207,7 +3207,7 @@ describe('QA score pop flag (?qaScorePop=1)', () => {
         const coverAt = spy.calls.findIndex(
           (c) =>
             c.op === 'rect' &&
-            c.style === '#ffffff' &&
+            c.style === getBackgroundColor(game.score) &&
             c.x === cover.x &&
             c.y === cover.y &&
             c.w === cover.w &&

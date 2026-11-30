@@ -267,20 +267,16 @@ const GAME_CONFIG = Object.freeze({
   CLOUD_RESPAWN_OFFSET: 20, // x-offset past right edge when respawning
   CLOUD_COLOR: '#e8e8e8',
   // Visual only. Peak opacity of Updated/Daily clouds while the sky is
-  // still day. The puff is #e8e8e8. On the day sky (#ffffff) full opacity
-  // is 23 levels darker than the sky — three shapes about 60px wide in the
-  // jump band, scrolling on the Updated parallax — and that gray pulls the
-  // eye up off the lane before the run has settled. 0.6 keeps 14 of those
-  // 23 levels (the puff composites near #f1f1f1). It still reads as sky
-  // furniture, stays quieter than the day hills (#e1e1e1, 30 levels off
-  // white), and stays stronger than the night dim so twilight eases
-  // downward. Classic does not read this. Classic keeps #e8e8e8 at full
-  // opacity, its own faint path. Eases toward NIGHT_CLOUD_ALPHA from
+  // still day. There the puff is the palette's cloud colour (white on the
+  // soft cream desert sky), only a few levels off the sky behind it, so it
+  // needs nearly full strength to read at all and still stays far quieter
+  // than the hills. Classic does not read this. Classic keeps #e8e8e8 at
+  // full opacity, its own faint path. Eases toward NIGHT_CLOUD_ALPHA from
   // DAY_NIGHT_START to DAY_NIGHT_END. Reduced motion skips that ease and
   // holds this peak until DAY_NIGHT_END, then snaps to the night dim. The
   // puffs are already painted on GET READY and the opening run, so playtest
   // does not need a query flag. Read through cfg().
-  DAY_CLOUD_ALPHA: 0.6,
+  DAY_CLOUD_ALPHA: 0.9,
   // Visual only. Opacity of Updated/Daily clouds once the sky is fully night.
   // The puff is still #e8e8e8. Three circles, about 60px wide, sit in the
   // upper sky. On the night sky (#1a1a2e) the old 0.35 dim sat about 72, 72,
@@ -756,6 +752,69 @@ const GAME_CONFIG = Object.freeze({
   // --- Asset loading ---
   ASSET_LOAD_TIMEOUT_MS: 5000, // force WAITING state even if assets never finish loading
 });
+
+// --- Colour table ---
+// One place for the daylight colours, by role. Draw code asks palette() (in
+// 05-rendering.js) for a role and never hard-codes a day colour, so a new
+// look or era is one more row here. Visual only: physics, spawning, scoring
+// and hitboxes never read it.
+//   sky      top of the sky, and the page around the canvas
+//   horizon  what the sky fades to at the ground line (null: flat sky)
+//   hill     mid-ground mounds
+//   cloud    cloud puffs (DAY_CLOUD_ALPHA sets how strong, in Updated and Daily)
+//   sun      the era's one accent, a small disc in the sky (null: none)
+//   ground   ground line, pit walls and ramps
+//   cactus   one flat ink for a copy of the cactus sprite (null: as drawn)
+//   bird     low birds
+//   rex      the jointed Rex: top, middle and bottom of its body shade
+//   rexFar   its far leg and arm
+//   rexInk   its eye and mouth line
+// `classic` is the original Chrome grey and the only row Classic ever uses.
+// `desert` is the "Tinted ink" look in Updated and Daily: a soft warm world,
+// with Rex and the cactus in a very dark green that stays the darkest thing
+// on screen. Night still falls on top of a row (the NIGHT_* keys above).
+// The `Colour table` tests check every row keeps Rex and the obstacles at
+// 3:1 contrast or better against its sky, horizon and hills, in colour and
+// in greyscale.
+const PALETTES = Object.freeze({
+  classic: Object.freeze({
+    sky: '#ffffff',
+    horizon: null,
+    hill: GAME_CONFIG.HILL_COLOR_DAY,
+    cloud: GAME_CONFIG.CLOUD_COLOR,
+    sun: null,
+    sunAlpha: 0,
+    sunHalo: 0,
+    ground: '#535353',
+    cactus: null,
+    bird: '#535353',
+    rex: Object.freeze(['#636363', '#535353', '#454545']),
+    rexFar: '#424242',
+    rexInk: '#2f2f2f',
+  }),
+  desert: Object.freeze({
+    sky: '#fdf7ea',
+    horizon: '#f9e4bf',
+    hill: '#ecd4a6',
+    cloud: '#ffffff',
+    sun: '#f2a03d',
+    sunAlpha: 0.9,
+    sunHalo: 0.2,
+    ground: '#6a5943',
+    cactus: '#3f5a40',
+    bird: '#4b4f5c',
+    rex: Object.freeze(['#56644f', '#46543f', '#374432']),
+    rexFar: '#323f2e',
+    rexInk: '#2f2f2f',
+  }),
+});
+// Where the sun sits by day, how far it sinks by nightfall, and its size.
+const SUN_X = 0.62;
+const SUN_Y = 0.3;
+const SUN_SINK = 0.12;
+const SUN_RADIUS = 15;
+const SUN_HALO_RADIUS = 30;
+const NIGHT_SKY = '#1a1a2e';
 
 // --- Live-tuning hook (visual-only) -----------------------------------
 // cfg(key) reads window.GAME_TUNING[key] when set, else falls back to

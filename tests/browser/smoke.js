@@ -550,7 +550,9 @@ async function checkTestRunner(browser, base) {
   });
   await page.goto(`${base}/tests/test-runner.html`);
   const start = Date.now();
-  while (!summary && Date.now() - start < 60000) await page.waitForTimeout(100);
+  // The whole suite draws well over a hundred thousand frames on a software
+  // canvas; a slow runner needs more than a minute for it.
+  while (!summary && Date.now() - start < 180000) await page.waitForTimeout(100);
   check('the page prints its Test Summary', summary);
   // `let` globals in a classic script are reachable by name, not via window.
   const totals = await page

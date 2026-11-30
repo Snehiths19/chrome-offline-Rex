@@ -41,35 +41,48 @@ describe('Clouds', () => {
 });
 
 describe('Day/Night Cycle', () => {
-  it('should return #ffffff at score 0', () => {
-    assertEquals(
-      getBackgroundColor(0),
-      '#ffffff',
-      `Expected #ffffff at score 0, got ${getBackgroundColor(0)}`
-    );
+  // Classic keeps the white sky; Updated and Daily start on the palette's.
+  function skyIn(mode, score) {
+    const origMode = game.mode;
+    game.mode = mode;
+    try {
+      return getBackgroundColor(score);
+    } finally {
+      game.mode = origMode;
+    }
+  }
+
+  it('should return the day sky at score 0', () => {
+    assertEquals(skyIn(MODES.CLASSIC, 0), '#ffffff', 'Classic starts on white');
+    assertEquals(skyIn(MODES.UPDATED, 0), PALETTES.desert.sky, 'Updated starts on its palette');
+    assertEquals(skyIn(MODES.DAILY, 0), PALETTES.desert.sky, 'Daily shares the Updated sky');
   });
 
   it('should return #1a1a2e at score 400', () => {
-    assertEquals(
-      getBackgroundColor(400),
-      '#1a1a2e',
-      `Expected #1a1a2e at score 400, got ${getBackgroundColor(400)}`
-    );
+    for (const mode of [MODES.CLASSIC, MODES.UPDATED, MODES.DAILY]) {
+      assertEquals(skyIn(mode, 400), '#1a1a2e', mode + ' is full night at score 400');
+    }
   });
 
   it('should return the correct interpolated color at score 350', () => {
     assertEquals(
-      getBackgroundColor(350),
+      skyIn(MODES.CLASSIC, 350),
       '#8d8d97',
-      `Score 350 (t=0.5) should produce midpoint color #8d8d97`
+      'Score 350 (t=0.5) should produce midpoint color #8d8d97'
     );
+    assertEquals(skyIn(MODES.UPDATED, 350), '#8c898c', 'Updated is halfway from its sky to night');
   });
 
-  it('returns #ffffff at DAY_NIGHT_START (score 300, t=0 boundary)', () => {
+  it('returns the day sky at DAY_NIGHT_START (score 300, t=0 boundary)', () => {
     assertEquals(
-      getBackgroundColor(300),
+      skyIn(MODES.CLASSIC, 300),
       '#ffffff',
       'Score 300 is the first frame of the interpolation window — t=0 still produces white'
+    );
+    assertEquals(
+      skyIn(MODES.UPDATED, 300),
+      PALETTES.desert.sky,
+      'Updated has not left its day sky'
     );
   });
 
@@ -398,7 +411,7 @@ describe('Soft night stars', () => {
       game.score = 0;
       game.starsInitialised = false;
       game.stars = [];
-      assertEquals(getBackgroundColor(0), '#ffffff', 'day sky stays white');
+      assertEquals(getBackgroundColor(0), PALETTES.desert.sky, 'day sky stays the day sky');
       assertEquals(starPaints().length, 0, 'day sky paints no stars');
       game.score = 350;
       assertEquals(starPaints().length, 0, 'twilight still paints no stars');
@@ -1059,8 +1072,8 @@ describe('Dino animation in WAITING state (polish pass)', () => {
 
 describe('Hill colour interpolation (polish pass)', () => {
   it('returns HILL_COLOR_DAY below DAY_NIGHT_START', () => {
-    assertEquals(getHillColor(0), GAME_CONFIG.HILL_COLOR_DAY, 'score 0 → day colour');
-    assertEquals(getHillColor(299), GAME_CONFIG.HILL_COLOR_DAY, 'score 299 → day colour');
+    assertEquals(getHillColor(0), PALETTES.desert.hill, 'score 0 → day colour');
+    assertEquals(getHillColor(299), PALETTES.desert.hill, 'score 299 → day colour');
   });
 
   it('returns HILL_COLOR_NIGHT at or above DAY_NIGHT_END', () => {
@@ -1070,24 +1083,13 @@ describe('Hill colour interpolation (polish pass)', () => {
 
   it('returns a valid interpolated hex colour in the transition window', () => {
     const mid = getHillColor(350); // midpoint between 300 and 400
-    assert(mid !== GAME_CONFIG.HILL_COLOR_DAY, 'midpoint should not be day colour');
+    assert(mid !== PALETTES.desert.hill, 'midpoint should not be day colour');
     assert(mid !== GAME_CONFIG.HILL_COLOR_NIGHT, 'midpoint should not be night colour');
     assert(/^#[0-9a-f]{6}$/.test(mid), 'must be a valid lowercase 6-digit hex colour');
   });
 });
 
 describe('Soft day hills', () => {
-  // Levels the day fill sits off the white sky. Neutral grays share one channel.
-  function dayHillInk(hex) {
-    return 0xff - parseInt(hex.slice(1, 3), 16);
-  }
-
-  // Day sky #ffffff showing through the #e8e8e8 cloud at DAY_CLOUD_ALPHA.
-  function dayCloudInk() {
-    const channel = 0xff + (0xe8 - 0xff) * GAME_CONFIG.DAY_CLOUD_ALPHA;
-    return 0xff - channel;
-  }
-
   function hillFillStyles() {
     const seen = [];
     const orig = ctx.ellipse;
@@ -1103,39 +1105,31 @@ describe('Soft day hills', () => {
     };
   }
 
-  it('day hills lose a real share of the old mid-gray band and stay a distant mound', () => {
-    const day = GAME_CONFIG.HILL_COLOR_DAY;
-    const channels = [
-      parseInt(day.slice(1, 3), 16),
-      parseInt(day.slice(3, 5), 16),
-      parseInt(day.slice(5, 7), 16),
-    ];
-    const ink = dayHillInk(day);
-    const oldInk = 0xff - 0xcd;
-    const laneInk = 0xff - 0x53;
+  it('day hills stay a distant mound: readable on the sky, far softer than the lane', () => {
+    const day = PALETTES.desert.hill;
     assert(/^#[0-9a-f]{6}$/.test(day), 'day hills stay a 6-digit hex colour');
-    assert(
-      channels[0] === channels[1] && channels[1] === channels[2],
-      'day hills stay a neutral gray silhouette'
-    );
-    assert(ink < oldInk * 0.75, 'day hills lose a real share of the old #cdcdcd contrast');
-    assert(ink > 20, 'the mounds still sit more than twenty levels off the white sky');
-    assert(ink > dayCloudInk() * 2, 'the mounds still read in front of the day cloud whisper');
-    assert(ink < laneInk / 4, 'day hills stay much softer than the dino and the ground');
+    const grey = (hex) =>
+      0.299 * channel(hex, 1) + 0.587 * channel(hex, 3) + 0.114 * channel(hex, 5);
+    const channel = (hex, at) => parseInt(hex.slice(at, at + 2), 16);
+    const offSky = grey(PALETTES.desert.sky) - grey(day);
+    const laneOffSky = grey(PALETTES.desert.sky) - grey(PALETTES.desert.rex[1]);
+    assert(offSky > 20, 'the mounds still sit more than twenty levels off the day sky');
+    assert(offSky < laneOffSky / 4, 'day hills stay much softer than the dino and the ground');
+    assertEquals(PALETTES.classic.hill, '#e1e1e1', 'the grey row keeps the old quiet fill');
   });
 
   it('twilight still eases, and reduced motion holds the day colour until night', () => {
     try {
       setReducedMotion(false);
       setQaFlag('night', false);
-      assertEquals(getHillColor(0), GAME_CONFIG.HILL_COLOR_DAY, 'opening run is the day fill');
+      assertEquals(getHillColor(0), PALETTES.desert.hill, 'opening run is the day fill');
       assertEquals(
         getHillColor(GAME_CONFIG.DAY_NIGHT_START - 1),
-        GAME_CONFIG.HILL_COLOR_DAY,
+        PALETTES.desert.hill,
         'the ease starts with the sky'
       );
       const mid = getHillColor(350);
-      assert(mid !== GAME_CONFIG.HILL_COLOR_DAY, 'mid-twilight has left the day fill');
+      assert(mid !== PALETTES.desert.hill, 'mid-twilight has left the day fill');
       assert(mid !== GAME_CONFIG.HILL_COLOR_NIGHT, 'mid-twilight has not snapped to night');
       assertEquals(
         getHillColor(GAME_CONFIG.DAY_NIGHT_END),
@@ -1146,12 +1140,12 @@ describe('Soft day hills', () => {
       setReducedMotion(true);
       assertEquals(
         getHillColor(350),
-        GAME_CONFIG.HILL_COLOR_DAY,
+        PALETTES.desert.hill,
         'reduced motion skips the twilight ease'
       );
       assertEquals(
         getHillColor(GAME_CONFIG.DAY_NIGHT_END - 1),
-        GAME_CONFIG.HILL_COLOR_DAY,
+        PALETTES.desert.hill,
         'reduced motion stays on the day fill until night is complete'
       );
       assertEquals(
@@ -1190,7 +1184,7 @@ describe('Soft day hills', () => {
       assertEquals(game.score, 0, 'painting the opening hills must not write the score');
       assertEquals(paint.seen.length, GAME_CONFIG.HILL_COUNT, 'GET READY draws every mound');
       assert(
-        paint.seen.every((style) => style === GAME_CONFIG.HILL_COLOR_DAY),
+        paint.seen.every((style) => style === PALETTES.desert.hill),
         'the opening screen uses the quieter day fill'
       );
 
@@ -1203,7 +1197,7 @@ describe('Soft day hills', () => {
         'Daily shares the Updated day mounds'
       );
       assert(
-        paint.seen.every((style) => style === GAME_CONFIG.HILL_COLOR_DAY),
+        paint.seen.every((style) => style === PALETTES.desert.hill),
         'Daily opening hills use the same quieter day fill'
       );
 
@@ -1302,7 +1296,6 @@ describe('Soft night hills', () => {
     assert(now.channels[0] < ground, 'night hills stay darker than the night ground line');
     assert(now.channels[0] < dino / 2, 'night hills stay well behind the night dino');
     assert(now.channels[2] < cactus, 'night hills stay behind the night cactus');
-    assertEquals(GAME_CONFIG.HILL_COLOR_DAY, '#e1e1e1', 'day hills stay the quieter day fill');
   });
 
   it('a night-hill tune changes only the night fill', () => {
@@ -1312,7 +1305,7 @@ describe('Soft night hills', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       window.GAME_TUNING = { HILL_COLOR_NIGHT: '#112233' };
-      assertEquals(getHillColor(0), GAME_CONFIG.HILL_COLOR_DAY, 'day fill ignores the night tune');
+      assertEquals(getHillColor(0), PALETTES.desert.hill, 'day fill ignores the night tune');
       assertEquals(getHillColor(GAME_CONFIG.DAY_NIGHT_END), '#112233', 'full night reads the tune');
       assertEquals(getHillColor(1000), '#112233', 'later night keeps the tune');
       window.GAME_TUNING = { HILL_COLOR_NIGHT: 'nope' };
@@ -1881,11 +1874,6 @@ describe('Night cloud dim', () => {
     return 0x1a + (0xe8 - 0x1a) * alpha;
   }
 
-  // Day sky #ffffff showing through the same #e8e8e8 ink.
-  function dayCloudChannel(alpha) {
-    return 0xff + (0xe8 - 0xff) * alpha;
-  }
-
   function liftedSpriteChannel(brightness) {
     return 0x53 * brightness;
   }
@@ -1897,18 +1885,21 @@ describe('Night cloud dim', () => {
       setQaFlag('night', false);
       setReducedMotion(false);
       const dayPeak = GAME_CONFIG.DAY_CLOUD_ALPHA;
-      const fullInk = 0xff - 0xe8;
-      const dayInk = 0xff - dayCloudChannel(dayPeak);
-      assert(dayPeak < 1, 'day Updated clouds are quieter than a full #e8e8e8 puff');
+      assert(dayPeak <= 1, 'the day puff is a valid opacity');
       assert(dayPeak > 0, 'the day puff still paints');
       assert(
         dayPeak > GAME_CONFIG.NIGHT_CLOUD_ALPHA,
         'the day whisper stays stronger than the night dim so twilight eases down'
       );
-      assert(dayInk < fullInk * 0.75, 'the day puff loses a real share of its ink');
-      assert(dayInk > 10, 'the puff still sits more than ten levels off the white sky');
-      const hillDay = parseInt(GAME_CONFIG.HILL_COLOR_DAY.slice(1, 3), 16);
-      assert(dayInk < 0xff - hillDay, 'day clouds stay quieter than the day hills');
+      // The day puff is the palette's cloud on the palette's sky: blue is the
+      // channel where the cream sky and the white puff differ most.
+      const blue = (hex) => parseInt(hex.slice(5, 7), 16);
+      const dayInk = (blue(PALETTES.desert.cloud) - blue(PALETTES.desert.sky)) * dayPeak;
+      assert(dayInk > 10, 'the puff still sits more than ten levels off the day sky');
+      assert(
+        dayInk < blue(PALETTES.desert.sky) - blue(PALETTES.desert.hill),
+        'day clouds stay quieter than the day hills'
+      );
       assert(GAME_CONFIG.NIGHT_CLOUD_ALPHA < dayPeak, 'night clouds are dimmer than the day puff');
       assert(GAME_CONFIG.NIGHT_CLOUD_ALPHA > 0, 'night clouds stay visible against the night sky');
       assert(
@@ -2143,7 +2134,8 @@ describe('Night cloud dim', () => {
     const origArc = ctx.arc;
     const seen = [];
     ctx.arc = function (...args) {
-      seen.push(ctx.globalAlpha);
+      // The sun is two arcs in the sun colour; only the cloud puffs count.
+      if (ctx.fillStyle !== PALETTES.desert.sun) seen.push(ctx.globalAlpha);
       return origArc.apply(this, args);
     };
     try {
@@ -2242,7 +2234,7 @@ describe('Night cloud dim', () => {
         'day clouds use the quieter day peak'
       );
       assertEquals(ctx.globalAlpha, 1, 'a day draw leaves the obstacle lane alone');
-      assertEquals(ctx.fillStyle, GAME_CONFIG.CLOUD_COLOR, 'day ink stays the day cloud colour');
+      assertEquals(ctx.fillStyle, PALETTES.desert.cloud, 'day ink is the palette cloud colour');
 
       game.score = GAME_CONFIG.DAY_NIGHT_END;
       ctx.globalAlpha = 0.8;
@@ -2303,7 +2295,7 @@ describe('Soft night clouds', () => {
       (0xff - 0x2e) * GAME_CONFIG.NIGHT_STAR_ALPHA,
     ];
     assertEquals(now, 0.21, 'night clouds use the quieter dim');
-    assertEquals(GAME_CONFIG.DAY_CLOUD_ALPHA, 0.6, 'day clouds stay the quieter day peak');
+    assertEquals(GAME_CONFIG.DAY_CLOUD_ALPHA, 0.9, 'day clouds keep their day peak');
     assertEquals(
       GAME_CONFIG.CLOUD_COLOR,
       '#e8e8e8',
@@ -2647,7 +2639,6 @@ describe('Soft night ground', () => {
       'that step still lands on the night hills, so the strip stays at 0.42'
     );
     assert(groundRed > hillRed, 'the road edge stays lighter than the night hills');
-    assertEquals(GAME_CONFIG.HILL_COLOR_DAY, '#e1e1e1', 'day hills stay the quieter day fill');
   });
 });
 
@@ -2681,7 +2672,7 @@ describe('Colour tints (Updated and Daily)', () => {
   it('a run starts on the plain day look', () => {
     withTintState(MODES.UPDATED, 0, false, () => {
       assertEquals(skyGlowTint(), null, 'no glow at score 0');
-      assertEquals(groundTintColor(), '#535353', 'original ground ink at score 0');
+      assertEquals(groundTintColor(), PALETTES.desert.ground, 'palette ground ink at score 0');
     });
   });
 
@@ -2723,7 +2714,11 @@ describe('Colour tints (Updated and Daily)', () => {
     for (const score of [150, GAME_CONFIG.DAY_NIGHT_START, GAME_CONFIG.DAY_NIGHT_END - 1]) {
       withTintState(MODES.UPDATED, score, true, () => {
         assertEquals(skyGlowTint(), null, `no slow glow at score ${score}`);
-        assertEquals(groundTintColor(), '#535353', `ground holds the day ink at ${score}`);
+        assertEquals(
+          groundTintColor(),
+          PALETTES.desert.ground,
+          `ground holds the day ink at ${score}`
+        );
       });
     }
     withTintState(MODES.UPDATED, GAME_CONFIG.DAY_NIGHT_END, true, () => {
@@ -2745,22 +2740,28 @@ describe('Colour tints (Updated and Daily)', () => {
     }
   });
 
-  it('the background paints the glow in every scene, and Classic paints none', () => {
+  it('the background paints the fade and the glow in every scene, and Classic paints neither', () => {
+    // Where there is a second canvas the fade and the glow are stamped from
+    // ready-painted copies (drawImage); otherwise they are painted straight
+    // on as gradients. Either way Updated paints two, and Classic none.
     const origFill = ctx.fillRect;
+    const origDraw = ctx.drawImage;
     const origGradient = ctx.createLinearGradient;
-    let gradients = 0;
+    let paints = 0;
     ctx.createLinearGradient = () => {
-      gradients++;
+      paints++;
       return { addColorStop: () => {} };
     };
+    ctx.drawImage = () => paints++;
     ctx.fillRect = () => {};
     try {
       withTintState(MODES.UPDATED, 200, false, () => drawBackground());
-      assertEquals(gradients, 1, 'Updated paints one horizon glow');
+      assertEquals(paints, 2, 'Updated paints the sky fade and one horizon glow');
       withTintState(MODES.CLASSIC, 200, false, () => drawBackground());
-      assertEquals(gradients, 1, 'Classic paints no glow');
+      assertEquals(paints, 2, 'Classic paints neither');
     } finally {
       ctx.fillRect = origFill;
+      ctx.drawImage = origDraw;
       if (origGradient) ctx.createLinearGradient = origGradient;
       else delete ctx.createLinearGradient;
     }
@@ -2770,8 +2771,8 @@ describe('Colour tints (Updated and Daily)', () => {
     withTintState(MODES.CLASSIC, 900, false, () => {
       assert(groundSpriteForTint() === groundImage, 'Classic draws the original sprite');
     });
-    withTintState(MODES.UPDATED, 0, false, () => {
-      assert(groundSpriteForTint() === groundImage, 'score 0 draws the original sprite');
+    withTintState(MODES.CLASSIC, 0, false, () => {
+      assert(groundSpriteForTint() === groundImage, 'Classic at score 0 draws it too');
     });
   });
 
@@ -2788,6 +2789,214 @@ describe('Colour tints (Updated and Daily)', () => {
         groundTintColor();
         drawBackground();
       });
+      assertEquals(calls, 0, 'no game.rng() calls');
+    } finally {
+      game.rng = origRng;
+    }
+  });
+});
+
+describe('Colour table', () => {
+  function inMode(mode, score, reduced, fn) {
+    const origMode = game.mode;
+    const origScore = game.score;
+    try {
+      setQaFlag('night', false);
+      setReducedMotion(reduced);
+      game.mode = mode;
+      game.score = score;
+      return fn();
+    } finally {
+      setReducedMotion(false);
+      game.mode = origMode;
+      game.score = origScore;
+    }
+  }
+  const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  // WCAG relative luminance and contrast ratio.
+  function luminance(c) {
+    const lin = c.map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  }
+  function contrast(a, b) {
+    const x = luminance(a);
+    const y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  // The same colour with its hue thrown away, as a colour-blind check.
+  function greyOf(c) {
+    const g = Math.round(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
+    return [g, g, g];
+  }
+  const ROLES = ['sky', 'hill', 'cloud', 'ground', 'bird', 'rexFar', 'rexInk'];
+  function inks(row) {
+    const list = [row.ground, row.bird, row.rexFar, ...row.rex];
+    if (row.cactus) list.push(row.cactus);
+    return list;
+  }
+  function backdrops(row) {
+    return [row.sky, row.hill].concat(row.horizon ? [row.horizon] : []);
+  }
+
+  it('every row fills every role with a colour', () => {
+    for (const name of Object.keys(PALETTES)) {
+      const row = PALETTES[name];
+      for (const role of ROLES) {
+        assert(/^#[0-9a-f]{6}$/.test(row[role]), name + '.' + role + ' is a 6-digit hex colour');
+      }
+      assertEquals(row.rex.length, 3, name + ' shades Rex top, middle and bottom');
+      row.rex.forEach((c) => assert(/^#[0-9a-f]{6}$/.test(c), name + ' Rex shade is a hex colour'));
+      for (const role of ['horizon', 'sun', 'cactus']) {
+        assert(
+          row[role] === null || /^#[0-9a-f]{6}$/.test(row[role]),
+          name + '.' + role + ' is a hex colour or null'
+        );
+      }
+    }
+  });
+
+  it('Rex and the obstacles keep 3:1 contrast on every row, in colour and in greyscale', () => {
+    for (const name of Object.keys(PALETTES)) {
+      const row = PALETTES[name];
+      for (const ink of inks(row)) {
+        for (const back of backdrops(row)) {
+          const label = name + ' ' + ink + ' on ' + back;
+          assert(contrast(rgb(ink), rgb(back)) >= 3, label + ' passes 3:1');
+          assert(
+            contrast(greyOf(rgb(ink)), greyOf(rgb(back))) >= 3,
+            label + ' passes 3:1 with the colour taken away'
+          );
+        }
+      }
+    }
+  });
+
+  it('Rex and the obstacles are the darkest things on screen; scenery stays pale', () => {
+    for (const name of Object.keys(PALETTES)) {
+      const row = PALETTES[name];
+      const darkestScenery = Math.min(...backdrops(row).map((c) => luminance(rgb(c))));
+      const lightestInk = Math.max(...inks(row).map((c) => luminance(rgb(c))));
+      assert(lightestInk < darkestScenery, name + ': every ink is darker than every backdrop');
+      assert(
+        contrast(rgb(row.hill), rgb(row.sky)) < 1.6,
+        name + ': hills stay a soft shape behind the lane'
+      );
+    }
+  });
+
+  it('Classic only ever gets the original grey row', () => {
+    const row = PALETTES.classic;
+    for (const score of [0, 350, 900]) {
+      assert(
+        inMode(MODES.CLASSIC, score, false, () => palette()) === row,
+        'Classic uses the grey row at score ' + score
+      );
+    }
+    assertEquals(row.sky, '#ffffff', 'white sky');
+    assertEquals(row.ground, '#535353', 'the sprite ink');
+    assertEquals(row.horizon, null, 'no sky fade');
+    assertEquals(row.sun, null, 'no sun');
+    assertEquals(row.cactus, null, 'the cactus sprite as drawn');
+    const greys = [row.sky, row.hill, row.cloud, row.ground, row.bird, row.rexFar, ...row.rex];
+    greys.forEach((hex) => {
+      const c = rgb(hex);
+      assert(c[0] === c[1] && c[1] === c[2], hex + ' is a neutral grey');
+    });
+    inMode(MODES.CLASSIC, 0, false, () => {
+      assertEquals(sunPaint(), null, 'Classic draws no sun');
+      assert(cactusSprite() === obstacleImage, 'Classic draws the original cactus');
+      assertEquals(cloudPaintColor(), GAME_CONFIG.CLOUD_COLOR, 'Classic keeps its cloud ink');
+    });
+  });
+
+  it('Updated and Daily get the Tinted ink row', () => {
+    assert(inMode(MODES.UPDATED, 0, false, () => palette()) === PALETTES.desert, 'Updated');
+    assert(inMode(MODES.DAILY, 0, false, () => palette()) === PALETTES.desert, 'Daily');
+    const mid = rgb(PALETTES.desert.rex[1]);
+    assert(mid[1] > mid[0] && mid[1] > mid[2], 'Rex is tinted green');
+    const cactus = rgb(PALETTES.desert.cactus);
+    assert(cactus[1] > cactus[0] && cactus[1] > cactus[2], 'the cactus is tinted green');
+  });
+
+  it('daylight is 1 by day, eases out across twilight and is 0 at night', () => {
+    const at = (score, reduced) => inMode(MODES.UPDATED, score, reduced, () => daylight());
+    assertEquals(at(0, false), 1, 'full light at the start');
+    assertEquals(at(GAME_CONFIG.DAY_NIGHT_START, false), 1, 'still full as twilight starts');
+    assertEquals(at(350, false), 0.5, 'half way through twilight');
+    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, false), 0, 'none at night');
+    assertEquals(at(350, true), 1, 'reduced motion holds the day');
+    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, true), 0, 'then snaps to night');
+  });
+
+  it('the sun sinks and fades with the score, and reduced motion holds it still', () => {
+    const at = (score, reduced) => inMode(MODES.UPDATED, score, reduced, () => sunPaint());
+    const start = at(0, false);
+    const later = at(200, false);
+    const twilight = at(350, false);
+    assertEquals(start.color, PALETTES.desert.sun, 'the sun is the palette accent');
+    assertEquals(start.alpha, PALETTES.desert.sunAlpha, 'full strength at the start');
+    assert(later.y > start.y, 'it sinks as the day goes on');
+    assertEquals(later.x, start.x, 'it never slides sideways');
+    assert(twilight.alpha < later.alpha, 'it fades across twilight');
+    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, false), null, 'gone at night');
+    assert(
+      twilight.y + 15 < GAME_CONFIG.CANVAS_H * 0.6,
+      'even at its lowest the disc stays up in the sky, above the obstacle lane'
+    );
+    assertEquals(at(250, true).y, start.y, 'reduced motion holds it still');
+    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END, true), null, 'and drops it at nightfall');
+  });
+
+  it('clouds ease from the palette colour to the night puff', () => {
+    const at = (score) => inMode(MODES.UPDATED, score, false, () => cloudPaintColor());
+    assertEquals(at(0), PALETTES.desert.cloud, 'palette cloud by day');
+    assertEquals(at(GAME_CONFIG.DAY_NIGHT_END), GAME_CONFIG.CLOUD_COLOR, 'night puff at night');
+  });
+
+  it('every cactus shape is drawn from the tinted copy: single, tall and cluster', () => {
+    const origObstacles = game.obstacles;
+    const origDraw = ctx.drawImage;
+    const drawn = [];
+    ctx.drawImage = (image) => drawn.push(image);
+    try {
+      inMode(MODES.UPDATED, 0, false, () => {
+        for (const id of ['small', 'big', 'cluster']) {
+          game.obstacles = [];
+          spawnObstacle(GAME_CONFIG.OBSTACLE_TYPES.find((t) => t.id === id));
+          drawn.length = 0;
+          drawObstacles();
+          assert(drawn.length > 0, id + ' draws at least one sprite');
+          assert(
+            drawn.every((image) => image === cactusSprite()),
+            id + ' draws the palette cactus, never the plain sprite'
+          );
+        }
+      });
+    } finally {
+      ctx.drawImage = origDraw;
+      game.obstacles = origObstacles;
+    }
+  });
+
+  it('the colour table never touches gameplay randomness or the course', () => {
+    const origRng = game.rng;
+    let calls = 0;
+    game.rng = () => {
+      calls++;
+      return 0.5;
+    };
+    try {
+      for (const mode of [MODES.CLASSIC, MODES.UPDATED, MODES.DAILY]) {
+        inMode(mode, 250, false, () => {
+          palette();
+          sunPaint();
+          cactusSprite();
+          drawBackground();
+        });
+      }
       assertEquals(calls, 0, 'no game.rng() calls');
     } finally {
       game.rng = origRng;
