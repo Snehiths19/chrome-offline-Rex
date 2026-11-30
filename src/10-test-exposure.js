@@ -19,6 +19,14 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.ERA_FADE = ERA_FADE;
   global.eraLightScore = eraLightScore;
   global.reachedEraLine = reachedEraLine;
+  global.meteorPaint = meteorPaint;
+  global.drawMeteor = drawMeteor;
+  global.drawImpactFlash = drawImpactFlash;
+  global.impactFlashAlpha = impactFlashAlpha;
+  global.METEOR_FROM = METEOR_FROM;
+  global.METEOR_IMPACT = METEOR_IMPACT;
+  global.IMPACT_TEXT = IMPACT_TEXT;
+  global.IMPACT_FLASH_FRAMES = IMPACT_FLASH_FRAMES;
   global.scoreForNightSky = scoreForNightSky;
   global.ERA_DAWN = ERA_DAWN;
   global.ERA_MORNING = ERA_MORNING;

@@ -255,10 +255,11 @@ const Animations = {
   newBestFrames: 0,
   copyFlashFrames: 0,
   slamKickFrames: 0,
+  impactFrames: 0,
   reset() {
     this.deathAnimFrame = this.deathShakeFrames = this.deathFlashFrames = 0;
     this.scorePopFrames = this.milestoneFrames = this.newBestFrames = 0;
-    this.copyFlashFrames = this.slamKickFrames = 0;
+    this.copyFlashFrames = this.slamKickFrames = this.impactFrames = 0;
   },
 };
 

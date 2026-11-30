@@ -214,6 +214,7 @@ describe('Feature registry (PR-P2)', () => {
     assertEquals(ids[2], 'speedLines', 'speed streaks follow clouds (background layer)');
     assertEquals(ids[3], 'particles', 'particles must be foreground');
     assertEquals(ids[4], 'skyTint', 'skyTint must be overlay (last layer)');
+    assertEquals(ids[5], 'impactFlash', 'the meteor impact flash is an overlay too');
   });
 
   it('every feature has at least one of update or draw', () => {
@@ -236,7 +237,7 @@ describe('Feature registry (PR-P2)', () => {
     assertEquals(fg.join(','), 'particles');
 
     const ov = FEATURES.filter((f) => f.layer === 'overlay').map((f) => f.id);
-    assertEquals(ov.join(','), 'skyTint');
+    assertEquals(ov.join(','), 'skyTint,impactFlash');
   });
 
   it('hills feature self-gates in classic mode', () => {
@@ -280,7 +281,7 @@ describe('Feature registry (PR-P2)', () => {
 
     assertEquals(
       order.join(','),
-      'hills,clouds,speedLines,particles,skyTint',
+      'hills,clouds,speedLines,particles,skyTint,impactFlash',
       'Layer dispatch must produce the canonical draw order'
     );
   });

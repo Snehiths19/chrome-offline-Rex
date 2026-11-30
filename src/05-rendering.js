@@ -178,6 +178,66 @@ function drawSun() {
   ctx.globalAlpha = previousAlpha;
 }
 
+// Where the meteor is and how big, or null when there is none: Classic,
+// before the volcano, and after the impact. Everything follows the score.
+function meteorPaint() {
+  if (!isUpdatedMode()) return null;
+  if (game.score < METEOR_FROM || game.score >= METEOR_IMPACT) return null;
+  const t = (game.score - METEOR_FROM) / (METEOR_IMPACT - METEOR_FROM);
+  const lerp = (pair, by) => pair[0] + (pair[1] - pair[0]) * by;
+  return {
+    x: GAME_CONFIG.CANVAS_W * lerp(METEOR_X, t),
+    y: GAME_CONFIG.CANVAS_H * lerp(METEOR_Y, t),
+    r: lerp(METEOR_RADIUS, t * t), // slow at first, then it looms
+    tail: lerp(METEOR_TAIL, t),
+    alpha: METEOR_DAY_ALPHA + (1 - METEOR_DAY_ALPHA) * (1 - daylight()),
+  };
+}
+
+// A bright head with a soft glow and a tail trailing up and away, the way
+// it came. Flat shapes, like the sun.
+function drawMeteor() {
+  const m = meteorPaint();
+  if (!m || typeof ctx.arc !== 'function') return;
+  const previousAlpha = ctx.globalAlpha;
+  ctx.fillStyle = METEOR_GLOW_COLOR;
+  ctx.globalAlpha = previousAlpha * m.alpha * 0.35;
+  ctx.beginPath();
+  ctx.moveTo(m.x - m.r * 0.9, m.y + m.r * 0.5);
+  ctx.lineTo(m.x - m.tail, m.y - m.tail * 0.6);
+  ctx.lineTo(m.x + m.r * 0.5, m.y - m.r * 0.9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = previousAlpha * m.alpha * 0.3;
+  ctx.beginPath();
+  ctx.arc(m.x, m.y, m.r * 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = METEOR_COLOR;
+  ctx.globalAlpha = previousAlpha * m.alpha;
+  ctx.beginPath();
+  ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = previousAlpha;
+}
+
+// The impact: one warm flash over the whole picture that fades fast, so the
+// lane is readable again within a beat. Suppressed under reduced motion,
+// like the milestone wash; the words still show.
+function impactFlashAlpha() {
+  if (!isUpdatedMode() || reducedMotion || Animations.impactFrames <= 0) return 0;
+  const t = Animations.impactFrames / IMPACT_FLASH_FRAMES;
+  return IMPACT_FLASH_ALPHA * t * t;
+}
+
+function drawImpactFlash() {
+  const alpha = impactFlashAlpha();
+  if (!(alpha > 0)) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(' + IMPACT_FLASH_RGB + ', ' + alpha.toFixed(3) + ')';
+  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  ctx.restore();
+}
+
 // Updated and Daily ramp across the shorter length so the brightening
 // settles sooner. A tune outside 1..STAR_FADE_FRAMES, or not a whole
 // number, falls back — a typo cannot outlast Classic or go negative.
@@ -292,6 +352,7 @@ function drawBackground() {
     ctx.globalAlpha = previousAlpha;
   }
   drawSun();
+  drawMeteor();
   drawSkyGlowLayer();
 }
 
@@ -2427,6 +2488,7 @@ function drawGameOverScreen() {
 // for a run that ended in the first era, which every run reaches.
 function reachedEraLine() {
   if (!isUpdatedMode()) return null;
+  if (game.score >= METEOR_IMPACT) return 'OUTRAN THE METEOR';
   const at = eraIndexAt(Math.floor(game.score));
   return at > 0 ? 'REACHED ' + ERAS[at].name.toUpperCase() : null;
 }
@@ -3070,6 +3132,7 @@ const FEATURES = Object.freeze([
   { id: 'speedLines', layer: 'background', update: null, draw: drawSpeedLines },
   { id: 'particles', layer: 'foreground', update: Particles.update, draw: Particles.draw },
   { id: 'skyTint', layer: 'overlay', update: null, draw: drawSkyTint },
+  { id: 'impactFlash', layer: 'overlay', update: null, draw: drawImpactFlash },
 ]);
 
 function runFeatureUpdates() {

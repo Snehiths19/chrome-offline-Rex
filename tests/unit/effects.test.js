@@ -6958,3 +6958,150 @@ describe('Move tips (preview)', () => {
     }
   });
 });
+
+describe('The meteor', () => {
+  function meteorState(mode, score, reduced, fn) {
+    const origMode = game.mode;
+    const origScore = game.score;
+    const origFrames = Animations.impactFrames;
+    try {
+      setReducedMotion(reduced);
+      game.mode = mode;
+      game.score = score;
+      return fn();
+    } finally {
+      setReducedMotion(false);
+      game.mode = origMode;
+      game.score = origScore;
+      Animations.impactFrames = origFrames;
+    }
+  }
+
+  it('shows only in the volcano, in Updated and Daily, and is gone at the impact', () => {
+    for (const mode of [MODES.UPDATED, MODES.DAILY]) {
+      meteorState(mode, 0, false, () => {
+        for (const score of [0, 300, METEOR_FROM - 1]) {
+          game.score = score;
+          assertEquals(meteorPaint(), null, mode + ': no meteor at ' + score);
+        }
+        game.score = METEOR_FROM;
+        assert(meteorPaint() !== null, mode + ': it appears at METEOR_FROM');
+        game.score = METEOR_IMPACT - 0.1;
+        assert(meteorPaint() !== null, mode + ': still there just before the impact');
+        game.score = METEOR_IMPACT;
+        assertEquals(meteorPaint(), null, mode + ': gone at the impact');
+      });
+    }
+    meteorState(MODES.CLASSIC, 900, false, () => {
+      assertEquals(meteorPaint(), null, 'Classic never has a meteor');
+    });
+  });
+
+  it('grows and sinks with the score, and stays in the far sky clear of the lane and the sun', () => {
+    meteorState(MODES.UPDATED, METEOR_FROM, false, () => {
+      let last = meteorPaint();
+      assert(last.r <= 2, 'it starts as a speck');
+      for (let score = METEOR_FROM + 10; score < METEOR_IMPACT; score += 10) {
+        game.score = score;
+        const m = meteorPaint();
+        assert(m.r > last.r && m.tail > last.tail, 'bigger at ' + score);
+        assert(m.x > last.x && m.y > last.y, 'further down its path at ' + score);
+        assert(m.y + m.r * 2 < GAME_CONFIG.CANVAS_H * 0.45, 'above the obstacle lane at ' + score);
+        assert(m.x + m.r * 2 < GAME_CONFIG.CANVAS_W * 0.4, 'left of the sun at ' + score);
+        assert(m.alpha > 0 && m.alpha <= 1, 'a sane strength at ' + score);
+        last = m;
+      }
+    });
+  });
+
+  it('is the same under reduced motion: only the score moves it', () => {
+    const at = (reduced) => meteorState(MODES.UPDATED, 900, reduced, () => meteorPaint());
+    const a = at(false);
+    const b = at(true);
+    assertEquals(b.x, a.x, 'same place');
+    assertEquals(b.r, a.r, 'same size');
+  });
+
+  it('crossing METEOR_IMPACT says so once and flashes once; Classic just levels up', () => {
+    const run = (mode, reduced) => {
+      const origMode = game.mode;
+      try {
+        setReducedMotion(reduced);
+        game.mode = mode;
+        resetGame();
+        cancelAnimationFrame(game.animationFrameId);
+        game.graceFrames = 0;
+        game.score = METEOR_IMPACT - GAME_CONFIG.SCORE_INCREMENT / 2;
+        game.state = STATE.RUNNING;
+        game.obstacles.length = 0;
+        gameLoop();
+        cancelAnimationFrame(game.animationFrameId);
+        return {
+          text: game.milestoneText,
+          frames: Animations.impactFrames,
+          flash: impactFlashAlpha(),
+        };
+      } finally {
+        setReducedMotion(false);
+        game.mode = origMode;
+        resetGame();
+        cancelAnimationFrame(game.animationFrameId);
+      }
+    };
+    const updated = run(MODES.UPDATED, false);
+    assertEquals(updated.text, IMPACT_TEXT, 'Updated names the moment');
+    assertEquals(updated.frames, IMPACT_FLASH_FRAMES, 'the flash is armed');
+    assert(updated.flash > 0 && updated.flash <= 0.6, 'a flash that never whites out the lane');
+    assertEquals(run(MODES.DAILY, false).text, IMPACT_TEXT, 'Daily too');
+    const reduced = run(MODES.UPDATED, true);
+    assertEquals(reduced.text, IMPACT_TEXT, 'reduced motion still gets the words');
+    assertEquals(reduced.flash, 0, 'but no flash');
+    const classic = run(MODES.CLASSIC, false);
+    assertEquals(classic.text, 'LEVEL 11', 'Classic keeps its level word');
+    assertEquals(classic.frames, 0, 'and no flash');
+  });
+
+  it('the flash fades out and a new run starts without it', () => {
+    meteorState(MODES.UPDATED, METEOR_IMPACT + 1, false, () => {
+      Animations.impactFrames = IMPACT_FLASH_FRAMES;
+      const first = impactFlashAlpha();
+      Animations.impactFrames = IMPACT_FLASH_FRAMES / 2;
+      const half = impactFlashAlpha();
+      assert(half < first / 2, 'it falls away fast');
+      Animations.impactFrames = 0;
+      assertEquals(impactFlashAlpha(), 0, 'then nothing');
+      Animations.impactFrames = 9;
+      Animations.reset();
+      assertEquals(Animations.impactFrames, 0, 'a reset clears it');
+    });
+  });
+
+  it('Game Over remembers it', () => {
+    meteorState(MODES.UPDATED, METEOR_IMPACT + 3, false, () => {
+      assertEquals(reachedEraLine(), 'OUTRAN THE METEOR', 'past the impact');
+      game.score = METEOR_IMPACT - 1;
+      assertEquals(reachedEraLine(), 'REACHED THE VOLCANO', 'not before');
+    });
+  });
+
+  it('never touches gameplay randomness', () => {
+    const origRng = game.rng;
+    let calls = 0;
+    game.rng = () => {
+      calls++;
+      return 0.5;
+    };
+    try {
+      meteorState(MODES.UPDATED, 900, false, () => {
+        meteorPaint();
+        drawMeteor();
+        Animations.impactFrames = 10;
+        drawImpactFlash();
+      });
+      assertEquals(calls, 0, 'no game.rng() calls');
+    } finally {
+      game.rng = origRng;
+      ctx.globalAlpha = 1;
+    }
+  });
+});

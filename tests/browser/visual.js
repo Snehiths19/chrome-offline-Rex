@@ -179,6 +179,33 @@ const SCENES = [
       window.__untilDeadAndSettled();
     },
   },
+  {
+    name: 'meteor-day',
+    run: () => {
+      window.__scene('updated', 9229);
+      window.__untilRunning();
+      game.score = 900; // the volcano's afternoon: the meteor well on its way
+      window.__step(60, true);
+    },
+  },
+  {
+    name: 'meteor-night',
+    run: () => {
+      window.__scene('updated', 9339);
+      window.__untilRunning();
+      game.score = 985; // the last night before the impact: the meteor at its biggest
+      window.__step(60, true);
+    },
+  },
+  {
+    name: 'meteor-impact',
+    run: () => {
+      window.__scene('updated', 9449);
+      window.__untilRunning();
+      game.score = 999; // a few frames into the impact: the flash and the words
+      window.__step(16, true);
+    },
+  },
 ];
 
 // Installed in the page before the game files run.
