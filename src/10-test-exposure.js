@@ -13,6 +13,12 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.ctx = ctx;
   global.dino = dino;
   global.getBackgroundColor = getBackgroundColor;
+  global.PALETTES = PALETTES;
+  global.palette = palette;
+  global.daylight = daylight;
+  global.sunPaint = sunPaint;
+  global.cloudPaintColor = cloudPaintColor;
+  global.cactusSprite = cactusSprite;
   global.setPageBackground = setPageBackground;
   global.getHillColor = getHillColor;
   global.colourTintPhase = colourTintPhase;
@@ -20,6 +26,7 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.groundTintColor = groundTintColor;
   global.groundSpriteForTint = groundSpriteForTint;
   global.groundImage = groundImage;
+  global.obstacleImage = obstacleImage;
   global.drawSkyGlow = drawSkyGlow;
   global.drawBackground = drawBackground;
   global.starFadeAlpha = starFadeAlpha;

@@ -73,7 +73,7 @@ Rules that come with the split:
 Add new code to the file for the section it belongs to; don't start a new file for a small change.
 
 1. **`src/01-node-stubs.js` — Section 1, Node stubs.** Browser-API shims so the game files can run under Node. Browsers skip this block.
-2. **`src/02-config.js` — Section 2, Configuration.** `GAME_CONFIG` (frozen), the `cfg`/`loadTuning`/`saveTuning` live-tuning hook, `ScoreStore` (all localStorage score persistence), the `STATE` enum, `reducedMotion`/`setReducedMotion`, the QA switchboard (`QA_FLAGS`: one row per `?qaX=1` playtest flag, with its hold, gate and draw; `qa.x` says whether a flag is on, tests flip one with `setQaFlag('x', on)` and parse with `readQaFlag('x', search)`; the per-flag `drawQa*` overlays sit just above it; the bulk of this file), and the `audio` object.
+2. **`src/02-config.js` — Section 2, Configuration.** `GAME_CONFIG` (frozen), the colour table `PALETTES`, the `cfg`/`loadTuning`/`saveTuning` live-tuning hook, `ScoreStore` (all localStorage score persistence), the `STATE` enum, `reducedMotion`/`setReducedMotion`, the QA switchboard (`QA_FLAGS`: one row per `?qaX=1` playtest flag, with its hold, gate and draw; `qa.x` says whether a flag is on, tests flip one with `setQaFlag('x', on)` and parse with `readQaFlag('x', search)`; the per-flag `drawQa*` overlays sit just above it; the bulk of this file), and the `audio` object.
 3. **`src/03-assets.js` — Section 3, Asset loading.** `canvas`/`ctx`, `a11yLive`/`announce`, `dino`, sprite preload with timeout fallback, and the canvas-sizing shell helpers (`computeCanvasCssWidth`, `fitCanvasCssSize`, `initCanvasScale`, `handleResize`).
 4. **`src/04-state.js` — Section 4, Game state.** The `mulberry32` seeded RNG, `DifficultyProfile.nextObstacle()` (type + gap; `pickObstacleType` and `computeNextSpawnGap` are internal helpers, not exported), `MODES`/`loadMode`, daily seed helpers, the `game` object, `Animations`, `setMode`, daily share, and the death-log debug tools.
 5. **`src/05-rendering.js` — Section 5, Rendering.** Pure draw functions: `drawBackground`, `drawGhost` (Ghost Rex, with its recorder `recordGhostFrame`/`finishGhostRun`), `drawDino` (the jointed Rex `drawNewRex`/`newRex` in Updated and Daily, M9; the sprite in Classic), `drawObstacles`, `drawClouds`, `drawHills`, `drawSkyTint`, `drawDeathFlash`, `drawScore`, `drawMilestoneFlash`, `drawNewBestBadge`, etc. Also `isDailyMode`/`isUpdatedMode` and `Particles`.
@@ -92,6 +92,10 @@ Add new code to the file for the section it belongs to; don't start a new file f
 4. Add a test in `describe('Live-tuning hook (PR-P3)', ...)` if behaviour-sensitive.
 
 **Never** route physics/spawning/scoring/hitbox values through `cfg()`. Determinism depends on those reading `GAME_CONFIG.X` directly.
+
+### Adding or changing a colour
+
+Day colours live in one table, `PALETTES` in `src/02-config.js`, one row per look with a colour per role (sky, horizon, hill, cloud, sun, ground, cactus, bird, rex). Draw code reads `palette().role` (Section 5) and never hard-codes a day colour. Classic always gets the `classic` row (the original grey); Updated and Daily get `desert` (the "Tinted ink" look). Night still falls on top of a row through the `NIGHT_*` and `DUSK_*` keys. A new look or era is a new row; the `Colour table` tests then check it keeps Rex and the obstacles at 3:1 contrast against its sky, horizon and hills, in colour and in greyscale. Re-record the screenshots (`npm run test:visual -- --update`) when a row changes.
 
 ### Adding a QA playtest flag
 
@@ -248,7 +252,7 @@ The same thing from DevTools:
 ```js
 // In DevTools after the page loads:
 GAME_TUNING.SKY_TINT_PEAK_ALPHA = 0.3        // pulse stronger
-GAME_TUNING.HILL_COLOR_DAY = '#b8b8b8'        // greyer hills
+GAME_TUNING.HILL_COLOR_NIGHT = '#3a3a55'      // lighter night hills
 GAME_TUNING.DEATH_SHAKE_FREQ = 2.5            // faster shake
 saveTuning()                                  // persist
 location.reload()                             // verify hydration
