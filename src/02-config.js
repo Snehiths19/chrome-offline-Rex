@@ -844,6 +844,21 @@ const PALETTES = Object.freeze({
     rexFar: '#323f2e',
     rexInk: '#2f2f2f',
   }),
+  volcano: Object.freeze({
+    sky: '#f3ebee',
+    horizon: '#f3c6b2',
+    hill: '#d2c1c5',
+    cloud: '#e4dadd',
+    sun: '#e8472b',
+    sunAlpha: 0.9,
+    sunHalo: 0.2,
+    ground: '#55434a',
+    cactus: '#3f5a40',
+    bird: '#4b4f5c',
+    rex: Object.freeze(['#56644f', '#46543f', '#374432']),
+    rexFar: '#323f2e',
+    rexInk: '#2f2f2f',
+  }),
 });
 // --- Eras (Updated and Daily only) ---
 // The score is a journey: each era is a stretch of world with its own row of
@@ -857,6 +872,7 @@ const ERAS = Object.freeze([
   Object.freeze({ id: 'desert', from: 0, name: 'the desert' }),
   Object.freeze({ id: 'canyon', from: 250, name: 'the canyon' }),
   Object.freeze({ id: 'swamp', from: 500, name: 'the swamp' }),
+  Object.freeze({ id: 'volcano', from: 750, name: 'the volcano' }),
 ]);
 const ERA_FADE = 20;
 // --- Night between eras (Updated and Daily only) ---

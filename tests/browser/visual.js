@@ -96,6 +96,15 @@ const SCENES = [
     },
   },
   {
+    name: 'volcano',
+    run: () => {
+      window.__scene('updated', 9119);
+      window.__untilRunning();
+      game.score = 850; // the fourth era, just past its noon
+      window.__step(60, true);
+    },
+  },
+  {
     name: 'night',
     run: () => {
       window.__scene('updated', 3003);
