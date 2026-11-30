@@ -823,6 +823,21 @@ const PALETTES = Object.freeze({
     rexFar: '#323f2e',
     rexInk: '#2f2f2f',
   }),
+  swamp: Object.freeze({
+    sky: '#eff6ec',
+    horizon: '#d3e6ce',
+    hill: '#b7d1b0',
+    cloud: '#fafdf8',
+    sun: '#d7dc6e',
+    sunAlpha: 0.9,
+    sunHalo: 0.2,
+    ground: '#44563f',
+    cactus: '#3f5a40',
+    bird: '#4b4f5c',
+    rex: Object.freeze(['#56644f', '#46543f', '#374432']),
+    rexFar: '#323f2e',
+    rexInk: '#2f2f2f',
+  }),
 });
 // --- Eras (Updated and Daily only) ---
 // The score is a journey: each era is a stretch of world with its own row of
@@ -835,6 +850,7 @@ const PALETTES = Object.freeze({
 const ERAS = Object.freeze([
   Object.freeze({ id: 'desert', from: 0, name: 'the desert' }),
   Object.freeze({ id: 'canyon', from: 250, name: 'the canyon' }),
+  Object.freeze({ id: 'swamp', from: 500, name: 'the swamp' }),
 ]);
 const ERA_FADE = 20;
 // Where the sun sits by day, how far it sinks by nightfall, and its size.
