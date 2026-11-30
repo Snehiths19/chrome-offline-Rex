@@ -18,6 +18,7 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.ERAS = ERAS;
   global.ERA_FADE = ERA_FADE;
   global.eraLightScore = eraLightScore;
+  global.reachedEraLine = reachedEraLine;
   global.scoreForNightSky = scoreForNightSky;
   global.ERA_DAWN = ERA_DAWN;
   global.ERA_MORNING = ERA_MORNING;

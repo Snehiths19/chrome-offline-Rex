@@ -3293,6 +3293,67 @@ describe('Eras', () => {
     }
   });
 
+  it('Game Over says how far the run got, once it has left the first era', () => {
+    eraState(MODES.UPDATED, 0, false, () => {
+      assertEquals(reachedEraLine(), null, 'nothing at score 0');
+      game.score = second().from - 0.5;
+      assertEquals(reachedEraLine(), null, 'nothing for a run that ended in the desert');
+      ERAS.slice(1).forEach((era) => {
+        game.score = era.from + 0.4;
+        assertEquals(reachedEraLine(), 'REACHED ' + era.name.toUpperCase(), era.id + ' line');
+      });
+      game.mode = MODES.DAILY;
+      assert(reachedEraLine() !== null, 'Daily says it too');
+      game.mode = MODES.CLASSIC;
+      assertEquals(reachedEraLine(), null, 'Classic never does');
+    });
+  });
+
+  it('the reached line is painted once on the Game Over card, and only there is an era to name', () => {
+    const origFill = ctx.fillText;
+    const origState = game.state;
+    const texts = [];
+    ctx.fillText = (text) => texts.push(String(text));
+    try {
+      eraState(MODES.UPDATED, second().from + 5, false, () => {
+        game.state = STATE.DEAD;
+        drawGameOverScreen();
+        assertEquals(texts.filter((t) => t === 'REACHED THE CANYON').length, 1, 'painted once');
+        texts.length = 0;
+        game.score = 40;
+        drawGameOverScreen();
+        assertEquals(
+          texts.filter((t) => t.indexOf('REACHED') === 0).length,
+          0,
+          'not in the desert'
+        );
+        game.score = second().from + 5;
+        game.mode = MODES.DAILY;
+        const origTip = game.moveTip;
+        try {
+          game.moveTip = null;
+          texts.length = 0;
+          drawGameOverScreen();
+          assertEquals(texts.filter((t) => t === 'REACHED THE CANYON').length, 1, 'Daily too');
+          game.moveTip = 'Hold Down to slide';
+          texts.length = 0;
+          drawGameOverScreen();
+          assertEquals(
+            texts.filter((t) => t.indexOf('REACHED') === 0).length,
+            0,
+            'a Daily move tip has that row first'
+          );
+        } finally {
+          game.moveTip = origTip;
+        }
+      });
+    } finally {
+      ctx.fillText = origFill;
+      game.state = origState;
+      ctx.globalAlpha = 1;
+    }
+  });
+
   it('Classic has no eras', () => {
     for (const score of [0, second().from, second().from + ERA_FADE, 900]) {
       eraState(MODES.CLASSIC, score, false, () => {

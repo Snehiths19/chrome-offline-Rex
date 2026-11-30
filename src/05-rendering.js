@@ -2419,7 +2419,31 @@ function drawGameOverScreen() {
     );
     if (t >= 1) drawMoveTip();
   }
+  drawReachedEra();
   drawDebugHud();
+}
+
+// How far the run got, as a place: "REACHED THE CANYON". Null in Classic and
+// for a run that ended in the first era, which every run reaches.
+function reachedEraLine() {
+  if (!isUpdatedMode()) return null;
+  const at = eraIndexAt(Math.floor(game.score));
+  return at > 0 ? 'REACHED ' + ERAS[at].name.toUpperCase() : null;
+}
+
+// One quiet line on the Game Over card, clear of the scores: at the top in
+// free play, and in Daily, where the title sits up there, under the scores
+// (a move tip uses that row first). Static text, so reduced motion sees the
+// same.
+function drawReachedEra() {
+  const line = reachedEraLine();
+  if (!line) return;
+  if (isDailyMode() && game.moveTip) return;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = GAME_OVER_LABEL_COLOR;
+  ctx.font = labelPx(11) + 'px ' + cfg('SCORE_FONT_FAMILY');
+  const y = isDailyMode() ? GAME_CONFIG.CANVAS_H - 44 : 22;
+  ctx.fillText(line, GAME_CONFIG.CANVAS_W / 2, y);
 }
 
 // One shared run, on the death screen only. Self-gated so a WAITING or
