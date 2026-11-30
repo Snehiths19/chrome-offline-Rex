@@ -3101,6 +3101,7 @@ describe('Eras', () => {
     assertEquals(ERAS[0].id, 'desert', 'a run starts in the desert');
     assertEquals(second().id, 'canyon', 'the canyon is next');
     assertEquals(ERAS[2].id, 'swamp', 'then the swamp');
+    assertEquals(ERAS[3].id, 'volcano', 'then the volcano');
   });
 
   it('the score decides the era', () => {
