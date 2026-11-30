@@ -889,6 +889,28 @@ const ERA_MORNING = 40;
 const ERA_TWILIGHT = 50;
 const ERA_NIGHT_LEAD = 30;
 const ERA_DAY_LENGTH = 250;
+// --- The meteor (Updated and Daily only) ---
+// The run's story: Rex is running from extinction. A small glowing meteor
+// shows in the far sky once the volcano's colours are in (METEOR_FROM) and
+// grows with the score, sliding slowly down toward the hills, until the
+// impact at METEOR_IMPACT: one warm flash and the words "YOU OUTRAN THE
+// METEOR". It stays high in the sky behind the hills, on the far side from
+// the sun and clear of the obstacle lane. The score moves it, never the
+// clock, and nothing here is read by physics, spawning or scoring. Reduced
+// motion keeps the meteor (it only moves with the score) and drops the flash.
+const METEOR_FROM = 770;
+const METEOR_IMPACT = 1000;
+const METEOR_COLOR = '#ffe7b8';
+const METEOR_GLOW_COLOR = '#e8472b';
+const METEOR_X = Object.freeze([0.1, 0.24]); // start and end, as parts of the canvas
+const METEOR_Y = Object.freeze([0.1, 0.3]);
+const METEOR_RADIUS = Object.freeze([1.5, 7]);
+const METEOR_TAIL = Object.freeze([8, 34]);
+const METEOR_DAY_ALPHA = 0.6; // paler by day, full strength in the dark
+const IMPACT_FLASH_FRAMES = 50;
+const IMPACT_FLASH_ALPHA = 0.6;
+const IMPACT_FLASH_RGB = '255, 236, 200';
+const IMPACT_TEXT = 'YOU OUTRAN THE METEOR';
 // Where the sun sits by day, how far it sinks by nightfall, and its size.
 const SUN_X = 0.62;
 const SUN_Y = 0.3;

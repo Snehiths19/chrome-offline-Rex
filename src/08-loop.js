@@ -251,7 +251,9 @@ function updateRunning() {
   // frame and the draw (once per display frame) never moves a timer.
   if (Animations.milestoneFrames > 0) Animations.milestoneFrames--;
   if (Animations.newBestFrames > 0) Animations.newBestFrames--;
+  if (Animations.impactFrames > 0) Animations.impactFrames--;
 
+  const prevScore = game.score;
   const prevLevel = Math.floor(game.score / GAME_CONFIG.SCORE_PER_LEVEL);
   game.score += GAME_CONFIG.SCORE_INCREMENT;
   game.animFrame++;
@@ -263,6 +265,12 @@ function updateRunning() {
   let latchedQaLevel = false;
   if (level > prevLevel && level > 0) {
     game.milestoneText = 'LEVEL ' + (level + 1);
+    // The meteor lands (Updated and Daily): its own words and one flash,
+    // in place of the level word. Score, speed and the course do not change.
+    if (isUpdatedMode() && prevScore < METEOR_IMPACT && game.score >= METEOR_IMPACT) {
+      game.milestoneText = IMPACT_TEXT;
+      Animations.impactFrames = IMPACT_FLASH_FRAMES;
+    }
     Animations.milestoneFrames = GAME_CONFIG.MILESTONE_FRAMES;
     audio.milestone();
     Particles.emit(
