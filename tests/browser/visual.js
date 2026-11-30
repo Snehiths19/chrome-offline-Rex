@@ -160,6 +160,25 @@ const SCENES = [
       window.__untilDeadAndSettled();
     },
   },
+  {
+    name: 'game-over-reached',
+    run: () => {
+      window.__scene('updated', 4004);
+      game.highScore = 999;
+      window.__untilRunning();
+      game.score = 520; // died in the third era: the REACHED THE SWAMP line
+      window.__untilDeadAndSettled();
+    },
+  },
+  {
+    name: 'daily-result-reached',
+    run: () => {
+      window.__scene('daily', 5005);
+      window.__untilRunning();
+      game.score = 260; // a Daily that got to the canyon, under the Daily title
+      window.__untilDeadAndSettled();
+    },
+  },
 ];
 
 // Installed in the page before the game files run.

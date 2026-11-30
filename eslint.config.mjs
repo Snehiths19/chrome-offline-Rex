@@ -282,6 +282,7 @@ export default [
         ERAS: 'readonly',
         ERA_FADE: 'readonly',
         eraLightScore: 'readonly',
+        reachedEraLine: 'readonly',
         ERA_DAWN: 'readonly',
         ERA_MORNING: 'readonly',
         ERA_TWILIGHT: 'readonly',
