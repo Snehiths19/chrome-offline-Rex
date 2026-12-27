@@ -63,6 +63,7 @@ function resetGame() {
   Animations.reset();
   game.newBestShown = false;
   game.combo = 0;
+  game.closeShaves = 0;
   game.comboPopFrames = 0;
   game.plateauCueShown = false;
   Object.assign(game, initialQaHolds());
@@ -454,6 +455,7 @@ function updateRunning() {
     }
   }
   updateCombo();
+  updateCloseShave();
 
   if (dino.landSquashFrames > 0) dino.landSquashFrames--;
   if (Animations.slamKickFrames > 0) Animations.slamKickFrames--;

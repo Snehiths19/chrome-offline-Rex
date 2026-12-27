@@ -185,6 +185,7 @@ const game = {
   lastObstacleX: -300,
   combo: 0, // move combo (M7): obstacles cleared in a row with an air move or slide
   comboPopFrames: 0,
+  closeShaves: 0, // close shaves this run (obstacles cleared by a hair); display and sound only
   nextSpawnGap: GAME_CONFIG.MAX_SPAWN_GAP,
   graceFrames: GAME_CONFIG.GRACE_FRAMES,
   animationFrameId: undefined,

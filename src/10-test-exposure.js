@@ -115,6 +115,7 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.worldScroll = worldScroll;
   global.runSimFrame = runSimFrame;
   global.updateCombo = updateCombo;
+  global.updateCloseShave = updateCloseShave;
   global.comboNoteHz = comboNoteHz;
   global.drawCombo = drawCombo;
   global.releaseJump = releaseJump;

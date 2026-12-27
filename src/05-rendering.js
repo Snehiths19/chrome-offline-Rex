@@ -2831,6 +2831,24 @@ const Particles = (() => {
       vxSpread: 2.2,
       gravity: 0.02,
     },
+    // Close shave spark: a few small warm motes at the spot where the dino
+    // and an obstacle nearly touched, the moment they move apart. The
+    // amber is dark enough for the day sky and bright enough for night.
+    // Life 10 with a short throw keeps it within about 12px of that spot,
+    // which is already under or behind the dino, never toward the next
+    // obstacle. Reduced motion still applies REDUCED_FACTOR and half life.
+    // Classic never emits.
+    shave: {
+      count: 6,
+      color: '#e8912a',
+      size: 3,
+      life: 10,
+      alpha: 0.9,
+      vyMin: -1.8,
+      vyMax: -0.2,
+      vxSpread: 1.2,
+      gravity: 0.12,
+    },
     jump: {
       count: 3,
       color: '#9c8770',

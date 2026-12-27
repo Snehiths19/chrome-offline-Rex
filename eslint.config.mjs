@@ -202,6 +202,7 @@ export default [
         worldScroll: 'readonly',
         runSimFrame: 'readonly',
         updateCombo: 'readonly',
+        updateCloseShave: 'readonly',
         comboNoteHz: 'readonly',
         drawCombo: 'readonly',
         releaseJump: 'readonly',
