@@ -7,7 +7,7 @@ A clone of the Chrome offline dinosaur game, built with vanilla JavaScript and H
 ## Controls
 
 | Action | Input |
-|--------|-------|
+| ------------- | ------------------------------------------------------------- |
 | Jump | Space / Arrow Up / W / Click / Tap |
 | Restart | Space / Tap after Game Over |
 | Switch mode | Click the segmented Classic / Updated toggle above the canvas |
@@ -40,6 +40,12 @@ The mode toggle above the canvas switches between two flavours:
 - **Updated** — adds layered parallax hills, sky-tint at score milestones, particle effects, and Web Audio SFX. Same physics, same spawn schedule, same RNG seed semantics — only visuals change.
 
 The choice persists in `localStorage` under `dino-mode`. Updated is the default.
+
+## The play count
+
+The live game keeps an anonymous count so changes can be judged by how people actually play. When a run ends it adds one to a daily total holding only: the mode, roughly how far the run got, what ended it, which run of the visit it was, roughly how long since the last play, and the game version. No names, accounts, IDs or internet addresses are kept, and totals older than 12 months are deleted. To tell how long since the last play, the game keeps the date of the last run in your browser only.
+
+You can turn it off under "About the play count" below the game. Browsers that send Do Not Track or Global Privacy Control are never counted. Copies of the game that are not the live site count nothing. Details: [play-count/README.md](play-count/README.md).
 
 ## Run Locally
 

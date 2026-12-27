@@ -53,6 +53,7 @@ tests/browser/visual.js           # screenshot comparisons against tests/browser
 .github/workflows/pages.yml       # test → cache-bust → Pages deploy
 .github/workflows/ci.yml          # lint, format check, tests on every push/PR
 .github/workflows/automerge.yml   # merge queue for PRs labelled `automerge`
+play-count/                       # the anonymous play count's store: Cloudflare Worker + D1 table layout + README (not loaded by the game)
 docs/dev/specs/                   # internal design specs (don't touch)
 docs/dev/plans/                   # internal implementation plans (don't touch)
 package.json                      # npm scripts: test, lint, format, serve
@@ -151,8 +152,12 @@ Live-tuning overrides (`window.GAME_TUNING`) apply to **visuals only**. Physics,
 
 ```js
 const MODES = Object.freeze({ CLASSIC: 'classic', UPDATED: 'updated', DAILY: 'daily' });
-function isDailyMode()   { return game.mode === MODES.DAILY; }
-function isUpdatedMode() { return game.mode === MODES.UPDATED || game.mode === MODES.DAILY; }
+function isDailyMode() {
+  return game.mode === MODES.DAILY;
+}
+function isUpdatedMode() {
+  return game.mode === MODES.UPDATED || game.mode === MODES.DAILY;
+}
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 ```
 
@@ -161,7 +166,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matc
 `reducedMotion` is read once at module load. Each ambient feature self-gates internally:
 
 | Feature | reducedMotion=true | mode=classic |
-|---|---|---|
+| ---------------------------------------------------------------- | -------------------- | ------------------ |
 | Hills | no scroll | no draw |
 | Clouds | no movement | drawn faintly |
 | Particles | 25% count, 50% life | not emitted |
@@ -174,7 +179,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matc
 ## `localStorage` keys
 
 | Key | Format | Written by | Read by |
-|---|---|---|---|
+| ----------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------ |
 | `dino-mode` | `'classic'` / `'updated'` | `setMode()` | `loadMode()` at boot |
 | `dino-muted` | `'0'` / `'1'` | `audio.setMuted` | `audio.muted` init |
 | `dino-high-score` | integer string | `ScoreStore.saveHighScore()` | `ScoreStore.loadHighScore()` |
@@ -188,6 +193,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matc
 | `dino-daily-streak-day` | `dailyNumber()` of the last counted day | `ScoreStore.recordDailyRun()` | `ScoreStore.loadDailyStreak()` |
 | `dino-move-tips-seen` | JSON list of obstacle type ids | `MoveTipStore.markSeen()` | `MoveTipStore.seen()` |
 | `dino-rotate-hint-seen` | `'1'` once seen | `markRotateHintSeen()` | `rotateHintSeen()` |
+| `dino-count-off`        | `'1'` when the player turned the play count off                                                           | `PlayCountStore.setOff()`     | `PlayCountStore.isOff()`       |
+| `dino-count-last-day`   | UTC day number of the last counted run (only kept while counting)                                         | `sendPlayTick()`              | `PlayCountStore.lastDay()`     |
 
 Every read and write goes through `safeStorage.get(key, fallback)` / `safeStorage.set(key, value)` in Section 2, never `localStorage` directly.
 
@@ -216,6 +223,7 @@ Each screen is made deterministic first: a fixed run seed per screen (`replayRun
 ### Coverage
 
 `npm run coverage` runs `npm test` (unit tests and replays) under `c8` and prints line, branch and function coverage for the game files in `src/`; an HTML report with per-line detail lands in `coverage/index.html` (git-ignored). CI prints the same summary on every push and PR, in the log and on the run's summary page. It is information only: there is no threshold and it never fails the build. V8 counts comment and blank lines as covered, so read the per-function view in the HTML report, not just the headline number.
+
 ### Golden-run replays
 
 `tests/replay.test.js` (run by `npm test`, or alone with `npm run test:replay`) plays whole runs through the real `gameLoop()`, one 60Hz slice at a time, from the files in `tests/golden/`. Each file holds a mode, a fixed run seed and the frames the player jumps on, then what must happen: every obstacle's spawn frame, type and gap, each jump's take-off/landing/peak, the death frame and the final score. A mismatch prints the changed values and fails. The set covers Classic, Updated and a fixed-seed Daily, a run past the plateau (score 640+), runs that die early a run of short hops and fast falls, a run that slides under low birds, and runs that second-jump over cactus towers and air-dash across long rows (each file can also list the frames the player lets go of jump, `releases`, fast-falls, `drops`, slides, `slides`, second jumps, `doubles`, and dashes, `dashes`). It also replays with every `cfg()` key overridden in `GAME_TUNING` and expects an identical run, which is how the determinism contract is enforced.
@@ -255,15 +263,15 @@ The same thing from DevTools:
 
 ```js
 // In DevTools after the page loads:
-GAME_TUNING.SKY_TINT_PEAK_ALPHA = 0.3        // pulse stronger
-GAME_TUNING.HILL_COLOR_NIGHT = '#3a3a55'      // lighter night hills
-GAME_TUNING.DEATH_SHAKE_FREQ = 2.5            // faster shake
-saveTuning()                                  // persist
-location.reload()                             // verify hydration
+GAME_TUNING.SKY_TINT_PEAK_ALPHA = 0.3; // pulse stronger
+GAME_TUNING.HILL_COLOR_NIGHT = '#3a3a55'; // lighter night hills
+GAME_TUNING.DEATH_SHAKE_FREQ = 2.5; // faster shake
+saveTuning(); // persist
+location.reload(); // verify hydration
 
 // Reset:
-localStorage.removeItem('dino-tuning')
-location.reload()
+localStorage.removeItem('dino-tuning');
+location.reload();
 ```
 
 Read the `cfg()` block in `src/02-config.js` for the full list of safe-to-tune keys (and the explicit "do not tune physics" warning).
@@ -283,6 +291,16 @@ Rules that apply across all call sites. Violating these silently misbehaves rath
 **Sim steps are 60Hz, not the display refresh.** `gameLoop(timestamp)` accumulates rAF time and runs the state's update step once per `SIM_FRAME_MS` (1/60s) slice, at most `MAX_SIM_STEPS` slices per animation frame, then draws once. A frame that owes nothing neither updates nor draws, so a 120Hz display does not double score, speed, spawn timing, jump physics, or particle emits. `gameLoop()` with no timestamp — the test harness, and the kickoff after `resetGame()` — is exactly one slice and does not write the rAF clock. `resetGame()` clears the accumulator so a hitch cannot burst into the next run.
 
 **New boot files go in `sw.js` `PRECACHE_URLS`.** Any file the game fetches at boot (a new sprite, stylesheet, or script) must be added to the precache list, or the installed app breaks offline. The `Installable and offline (PL1)` tests check that every sprite the game loads and every icon is precached, and the `Game files (C4)` tests check every game file is. `pages.yml` rewrites `__VERSION__` in both `index.html` and `sw.js`.
+
+## Anonymous play count
+
+Approved by the owner on 2026-12-27 in exactly this form; anything wider needs a new yes from them. When a run ends, `endRun()` calls `sendPlayTick()` (Section 2), which posts one tick to the store in `play-count/worker.js` (a Cloudflare Worker on the owner's account, D1 database `rex-play-count`). The store keeps daily totals only.
+
+- **A tick is six coarse values and nothing else:** mode, score as a 50-point range, what ended the run, which run of this visit (a range, in memory only), how long since the last counted run (a range, from `dino-count-last-day`), and the deploy version. Never add an id, an exact score or time, or anything about the device. A unit test pins the six keys.
+- **Who is counted:** only the live site on a deployed build (`PLAY_COUNT_HOST` and a 7-character SHA in the `rex-version` meta tag). Localhost, the preview address, QA-flag runs, a browser sending Do Not Track or Global Privacy Control, and a player who ticked "Don't count my plays" are never counted and get no last-played note.
+- **It can never hurt a run:** the send is the last line of `endRun()`, fire-and-forget, inside a try/catch, and is never retried. The smoke test plays with the store blocked.
+- **The page says what is counted:** the `#count-note` text in `index.html`, `play-count/README.md` and the README section must match the code. Change them together.
+- **Changing the store:** edit `play-count/worker.js`, then upload it to the Worker `rex-play-count` (see `play-count/README.md`). A new obstacle type id goes in its `CAUSES` list; a test fails until it does.
 
 ## Where design history lives
 

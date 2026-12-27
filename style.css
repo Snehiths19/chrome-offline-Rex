@@ -457,6 +457,49 @@ html.qa-safe body {
     47px 100%;
 }
 
+/* "About the play count" (PC1): a quiet line under the game that opens a
+   short note and the off switch. Not shown in fullscreen (it is outside
+   #game-wrapper). */
+#count-note {
+  max-width: 600px;
+  margin: 10px 0 8px;
+  padding: 0 12px;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #444;
+  /* The page behind follows the sky, so the note carries its own light
+     backing, like the top-row buttons, and stays readable at night. */
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+}
+#count-note summary {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+#count-note p {
+  margin: 6px 0;
+}
+#count-note label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  color: #333;
+}
+#count-note input {
+  width: 20px;
+  height: 20px;
+}
+
 /* Visually hidden but readable by screen readers */
 .sr-only {
   position: absolute;

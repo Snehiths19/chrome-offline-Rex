@@ -274,6 +274,16 @@ _Avoid_: modules (they are not ES modules), script.js (the old single file)
 **Merge queue** — `.github/workflows/automerge.yml`. A finished pull request gets the `automerge` label; the queue tests it combined with the latest `initial-chrome-dino-game`, squash-merges it, and starts the deploy. One PR at a time, so each change goes live on top of the one before. A PR that fails is taken out of the queue with a comment. Chosen because the owner does not review code; passing checks are the gate.
 _Avoid_: auto-merge (GitHub's own feature, which is off in this repo)
 
+### Play count
+
+The anonymous count of how the live game is played, approved by the owner on 2026-12-27. One **tick** is sent when a run ends and the store adds one to a daily total; no per-run record, id or address is kept. A tick holds the mode, a score range, what ended the run, which run of the **visit** it was, the **return range** and the game version.
+
+- **Visit**: the time one page stays open. Runs are numbered within it in memory only.
+- **Return range**: how long since this browser's last counted run (first time, same day, next day, 2 to 6 days, 7 to 29 days, 30 or more), worked out from one date kept in the browser.
+- **Off switch**: "Don't count my plays" in the About the play count note. A browser that asks not to be tracked is treated as if it were on.
+
+It belongs to no pillar by itself; it exists to judge whether changes serve Flow and bring players back. It sits at the edge of the run only (after Game Over) and must never be felt by the player.
+
 ## Relationships
 
 - A **Daily Challenge** run uses one **Daily seed** derived from today's UTC date; that value is the run's **run seed**

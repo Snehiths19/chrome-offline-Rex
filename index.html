@@ -41,6 +41,7 @@
       name="twitter:image:alt"
       content="The pixel dino jumping a cactus under the words REX RUN"
     />
+    <meta name="rex-version" content="__VERSION__" />
     <link rel="stylesheet" href="style.css?v=__VERSION__" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#f0f0f0" />
@@ -92,6 +93,21 @@
       </button>
       <div id="a11y-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
     </div>
+    <details id="count-note">
+      <summary>About the play count</summary>
+      <p>
+        When a run ends, this game adds one to an anonymous total: the mode, roughly how far the run
+        got, what ended it, which run of your visit it was, and roughly how long since you last
+        played. That is all. No names, accounts, IDs or internet addresses are kept, and nothing can
+        be linked to you.
+      </p>
+      <p>
+        To tell how long since you last played, the game keeps the date of your last run in this
+        browser only. The totals are used only to make the game better and are never shared or sold.
+        If your browser asks sites not to track you, your plays are not counted.
+      </p>
+      <label><input type="checkbox" id="count-off" /> Don't count my plays</label>
+    </details>
     <!-- The game, in load order (src/files.js lists the same files). -->
     <script src="src/01-node-stubs.js?v=__VERSION__"></script>
     <script src="src/02-config.js?v=__VERSION__"></script>

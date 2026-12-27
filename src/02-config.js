@@ -1162,6 +1162,147 @@ function takeMoveTip(typeId, touch) {
   return touch ? tip.touch : tip.keys;
 }
 
+// --- Anonymous play count (PC1) ---
+// One tick when a run ends, to a store that keeps daily totals only
+// (play-count/worker.js). It answers two questions: how far do runs get, and
+// do people play again. A tick carries six coarse values and nothing that
+// could link two ticks to one player: no id, no exact score, no time. The
+// page's "About the play count" note (#count-note) says the same in plain
+// words and holds the off switch; keep the two in step.
+//
+// Rules: only the live site counts (not localhost, the preview address or a
+// QA run). A browser that sends Do Not Track or Global Privacy Control, or a
+// player who used the off switch, is never counted and gets no "last played"
+// note. Sending never waits, never retries and never throws: offline or
+// blocked, the tick is lost and the game carries on.
+const PLAY_COUNT_URL = 'https://rex-play-count.snehiths19.workers.dev/';
+const PLAY_COUNT_HOST = 'snehiths19.github.io';
+const PLAY_COUNT_SCORE_STEP = 50;
+const PLAY_COUNT_SCORE_CAP = 2000;
+
+// How far the run got, as the bottom of a 50-point range (capped).
+function playCountScore(score) {
+  const s = Math.max(0, Math.floor(score) || 0);
+  return Math.min(PLAY_COUNT_SCORE_CAP, s - (s % PLAY_COUNT_SCORE_STEP));
+}
+
+// Which run of this visit, as a range.
+function playCountRunLabel(n) {
+  if (n <= 3) return String(Math.max(1, n));
+  if (n <= 5) return '4-5';
+  if (n <= 10) return '6-10';
+  return '11+';
+}
+
+// How long since the last counted run, as a range. Days are UTC day numbers.
+function playCountBackLabel(lastDay, today) {
+  if (!Number.isFinite(lastDay) || lastDay <= 0) return 'first';
+  const days = today - lastDay;
+  if (days <= 0) return 'same';
+  if (days === 1) return '1';
+  if (days <= 6) return '2-6';
+  if (days <= 29) return '7-29';
+  return '30+';
+}
+
+function playCountToday() {
+  return Math.floor(Date.now() / 86400000);
+}
+
+const PlayCountStore = {
+  isOff() {
+    return safeStorage.get('dino-count-off', '0') === '1';
+  },
+  // Turning the count off also forgets the "last played" note.
+  setOff(off) {
+    safeStorage.set('dino-count-off', off ? '1' : '0');
+    if (off) safeStorage.remove('dino-count-last-day');
+  },
+  lastDay() {
+    return parseInt(safeStorage.get('dino-count-last-day', ''), 10);
+  },
+  saveLastDay(day) {
+    safeStorage.set('dino-count-last-day', day);
+  },
+};
+
+// Runs ended this visit. In memory only: closing the tab forgets it.
+const playCount = { runsThisVisit: 0 };
+
+// True when the browser itself asks not to be tracked.
+function browserAsksNotToTrack(nav) {
+  return !!nav && (nav.doNotTrack === '1' || nav.globalPrivacyControl === true);
+}
+
+// Where the page is running, read fresh for each tick. `version` is the
+// deploy SHA pages.yml writes into index.html's rex-version meta tag; an
+// undeployed copy still says __VERSION__ and so never counts.
+function playCountEnv() {
+  let version = '';
+  try {
+    const meta = document.querySelector('meta[name="rex-version"]');
+    version = (meta && meta.getAttribute('content')) || '';
+  } catch {
+    version = '';
+  }
+  return {
+    host: typeof location !== 'undefined' ? location.hostname : '',
+    version,
+    nav: typeof navigator !== 'undefined' ? navigator : null,
+    qaRun: Object.keys(qa).some((id) => qa[id]),
+    send: postPlayTick,
+  };
+}
+
+function playCountAllowed(env) {
+  return (
+    !!env &&
+    env.host === PLAY_COUNT_HOST &&
+    /^[0-9a-f]{7}$/.test(env.version || '') &&
+    !env.qaRun &&
+    !browserAsksNotToTrack(env.nav) &&
+    !PlayCountStore.isOff()
+  );
+}
+
+function postPlayTick(body) {
+  if (typeof fetch !== 'function') return;
+  // A plain-text no-cors POST: no preflight, no cookies, the answer is never
+  // read. keepalive lets it finish if the player closes the tab on Game Over.
+  fetch(PLAY_COUNT_URL, {
+    method: 'POST',
+    body,
+    mode: 'no-cors',
+    credentials: 'omit',
+    keepalive: true,
+  }).catch(() => {
+    // Offline or blocked: this run is simply not counted.
+  });
+}
+
+// Called once from endRun(). Returns the tick it sent, or null.
+function sendPlayTick(mode, score, cause, env) {
+  try {
+    const e = env || playCountEnv();
+    if (!playCountAllowed(e)) return null;
+    playCount.runsThisVisit += 1;
+    const today = playCountToday();
+    const tick = {
+      m: mode,
+      s: playCountScore(score),
+      c: String(cause || 'other'),
+      r: playCountRunLabel(playCount.runsThisVisit),
+      d: playCountBackLabel(PlayCountStore.lastDay(), today),
+      v: e.version,
+    };
+    PlayCountStore.saveLastDay(today);
+    e.send(JSON.stringify(tick));
+    return tick;
+  } catch {
+    return null;
+  }
+}
+
 // Ghost Rex: the best run's recorded path, one per mode. Daily keeps only
 // today's (a new UTC day is a new course). Updated is recorded but not shown
 // yet: its course changes every run, so it waits for a race on the same
