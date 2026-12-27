@@ -307,4 +307,17 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.cloudPaintAlpha = cloudPaintAlpha;
   global.groundPaintAlpha = groundPaintAlpha;
   global.landDustColor = landDustColor;
+  global.PLAY_COUNT_URL = PLAY_COUNT_URL;
+  global.PLAY_COUNT_HOST = PLAY_COUNT_HOST;
+  global.playCountScore = playCountScore;
+  global.playCountRunLabel = playCountRunLabel;
+  global.playCountBackLabel = playCountBackLabel;
+  global.playCountToday = playCountToday;
+  global.PlayCountStore = PlayCountStore;
+  global.playCount = playCount;
+  global.browserAsksNotToTrack = browserAsksNotToTrack;
+  global.playCountEnv = playCountEnv;
+  global.playCountAllowed = playCountAllowed;
+  global.sendPlayTick = sendPlayTick;
+  global.syncPlayCountSwitch = syncPlayCountSwitch;
 }

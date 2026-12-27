@@ -533,6 +533,123 @@ async function checkTunePanel(browser, base) {
   await context.close();
 }
 
+// --- The anonymous play count (PC1) ------------------------------------------
+
+// The count only runs on the live address, so serve this copy of the game
+// there (stamped like a deploy) and stand in for the store. Checks what a tick
+// holds, that a blocked store never hurts the game, and that the off switch
+// and a local visit send nothing.
+const LIVE_PAGE = 'https://snehiths19.github.io/chrome-offline-Rex/';
+const COUNT_STORE = 'https://rex-play-count.snehiths19.workers.dev/';
+
+async function endOneRun(page, score, cause) {
+  await page.keyboard.press('Space');
+  await waitFor(page, "game.state === 'RUNNING'", 10000);
+  await page.evaluate(`game.score = ${score}; endRun('${cause}')`);
+  return waitFor(page, "game.state === 'DEAD'", 5000);
+}
+
+async function checkPlayCount(browser, base) {
+  console.log('\nAnonymous play count (desktop)');
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  const errors = [];
+  const ticks = [];
+  let storeUp = false;
+  page.on('pageerror', (err) => errors.push(`page error: ${err.message}`));
+  await page.route(LIVE_PAGE + '**', async (route) => {
+    const rel = route.request().url().slice(LIVE_PAGE.length) || 'index.html';
+    const response = await route.fetch({ url: `${base}/${rel}` });
+    if (/^index\.html|^$/.test(rel.split('?')[0])) {
+      const body = (await response.text()).replace(/__VERSION__/g, 'abc1234');
+      await route.fulfill({ response, body });
+    } else {
+      await route.fulfill({ response });
+    }
+  });
+  await page.route(COUNT_STORE + '**', async (route) => {
+    const req = route.request();
+    ticks.push({ body: req.postData(), method: req.method(), headers: await req.allHeaders() });
+    if (storeUp) await route.fulfill({ status: 204 });
+    else await route.abort('blockedbyclient');
+  });
+
+  await page.goto(LIVE_PAGE);
+  await waitFor(page, "game.state === 'IDLE'");
+  check('the live page says it may count', await read(page, 'playCountAllowed(playCountEnv())'));
+
+  // The store is blocked (an ad blocker, or it is down): the game plays on.
+  check('a run ends with the store blocked', await endOneRun(page, 287, 'bird'));
+  check('and the next run starts and ends as usual', await endOneRun(page, 20, 'gap'));
+  check('no page errors with the store blocked', errors.length === 0, errors.join('; '));
+
+  storeUp = true;
+  await endOneRun(page, 1234, 'tower');
+  await page.waitForTimeout(200);
+  check(`one tick per run (${ticks.length}/3)`, ticks.length === 3);
+  const sent = ticks.map((t) => JSON.parse(t.body || '{}'));
+  check(
+    'a tick holds the mode, a score range, the cause, the run of the visit and the return range',
+    JSON.stringify(sent[0]) ===
+      JSON.stringify({ m: 'updated', s: 250, c: 'bird', r: '1', d: 'first', v: 'abc1234' }) &&
+      sent[1].r === '2' &&
+      sent[1].d === 'same' &&
+      sent[2].s === 1200,
+    JSON.stringify(sent)
+  );
+  const head = ticks[2] ? ticks[2].headers : {};
+  check(
+    'a tick is a plain POST from the live address with no cookies',
+    ticks.every((t) => t.method === 'POST') &&
+      head.origin === 'https://snehiths19.github.io' &&
+      !head.cookie &&
+      /^text\/plain/.test(head['content-type'] || ''),
+    JSON.stringify(head)
+  );
+
+  // The note and the off switch.
+  await page.locator('#count-note summary').click();
+  check('the About the play count note opens', await page.locator('#count-off').isVisible());
+  await page.screenshot({ path: path.join(SHOTS, 'desktop-play-count-note.png') });
+  await page.locator('#count-off').check();
+  check(
+    'the off switch is remembered and forgets the last-played note',
+    (await read(page, "localStorage.getItem('dino-count-off')")) === '1' &&
+      (await read(page, "localStorage.getItem('dino-count-last-day')")) === null
+  );
+  check('using the switch does not start a run', (await read(page, 'game.state')) === 'DEAD');
+  await page.locator('#count-note summary').click();
+  await endOneRun(page, 300, 'small');
+  await page.waitForTimeout(200);
+  check('with the switch on, a run sends nothing', ticks.length === 3);
+  await context.close();
+
+  // A browser that asks not to be tracked, and a copy that is not the live site.
+  const quiet = await browser.newContext({ serviceWorkers: 'block' });
+  const local = await quiet.newPage();
+  let localTicks = 0;
+  await local.route(COUNT_STORE + '**', (route) => {
+    localTicks++;
+    return route.abort();
+  });
+  await local.goto(`${base}/index.html`);
+  await waitFor(local, "game.state === 'IDLE'");
+  await endOneRun(local, 300, 'small');
+  await local.waitForTimeout(200);
+  check('a copy that is not the live site sends nothing', localTicks === 0);
+  check(
+    'a browser that asks not to be tracked is never counted',
+    (await read(
+      local,
+      "playCountAllowed(Object.assign(playCountEnv(), { host: PLAY_COUNT_HOST, version: 'abc1234', nav: { globalPrivacyControl: true } }))"
+    )) === false
+  );
+  await quiet.close();
+}
+
 // --- The unit-test page in a real browser -----------------------------------
 
 async function checkTestRunner(browser, base) {
@@ -592,6 +709,7 @@ async function checkTestRunner(browser, base) {
     await checkOffline(browser, base);
     await checkSlowGameFile(browser, base);
     await checkTunePanel(browser, base);
+    await checkPlayCount(browser, base);
     await checkTestRunner(browser, base);
   } catch (err) {
     check('smoke test ran to the end', false, err.stack);

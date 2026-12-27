@@ -610,6 +610,8 @@ function endRun(cause) {
           '. Press space to restart.'
   );
   if (runDebug) publishRunSnapshot(buildRunSnapshot('death'));
+  // Last, so nothing above waits on it: the anonymous play count (PC1).
+  sendPlayTick(game.mode, finalScore, cause);
 }
 
 function drawRunning() {

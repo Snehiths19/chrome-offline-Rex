@@ -2338,3 +2338,191 @@ describe('Wind bed (preview)', () => {
     audio.windNodes = origNodes;
   });
 });
+
+describe('Anonymous play count (PC1)', () => {
+  // A stand-in for the live site. `sent` collects what would go to the store.
+  function liveCountEnv(over) {
+    const sent = [];
+    const env = Object.assign(
+      {
+        host: PLAY_COUNT_HOST,
+        version: 'abc1234',
+        nav: {},
+        qaRun: false,
+        send: (body) => sent.push(body),
+      },
+      over || {}
+    );
+    return { env, sent };
+  }
+  // Runs fn with the count's saved notes cleared, then puts them back.
+  function withCleanPlayCount(fn) {
+    const keys = ['dino-count-off', 'dino-count-last-day'];
+    const saved = keys.map((k) => safeStorage.get(k, null));
+    const runs = playCount.runsThisVisit;
+    keys.forEach((k) => safeStorage.remove(k));
+    playCount.runsThisVisit = 0;
+    try {
+      fn();
+    } finally {
+      keys.forEach((k, i) => {
+        if (saved[i] === null) safeStorage.remove(k);
+        else safeStorage.set(k, saved[i]);
+      });
+      playCount.runsThisVisit = runs;
+    }
+  }
+
+  it('the score is sent as a 50-point range, never exactly', () => {
+    assertEquals(playCountScore(0), 0);
+    assertEquals(playCountScore(49.9), 0);
+    assertEquals(playCountScore(50), 50);
+    assertEquals(playCountScore(287), 250);
+    assertEquals(playCountScore(1999), 1950);
+    assertEquals(playCountScore(123456), 2000, 'capped');
+    assertEquals(playCountScore(NaN), 0);
+  });
+
+  it('the run of this visit is sent as a range', () => {
+    const labels = [1, 2, 3, 4, 5, 6, 10, 11, 500].map(playCountRunLabel);
+    assertEquals(labels.join(','), '1,2,3,4-5,4-5,6-10,6-10,11+,11+');
+  });
+
+  it('time since the last run is sent as a range', () => {
+    assertEquals(playCountBackLabel(NaN, 100), 'first');
+    assertEquals(playCountBackLabel(100, 100), 'same');
+    assertEquals(playCountBackLabel(101, 100), 'same', 'a clock set back is not a return');
+    assertEquals(playCountBackLabel(99, 100), '1');
+    assertEquals(playCountBackLabel(98, 100), '2-6');
+    assertEquals(playCountBackLabel(94, 100), '2-6');
+    assertEquals(playCountBackLabel(93, 100), '7-29');
+    assertEquals(playCountBackLabel(71, 100), '7-29');
+    assertEquals(playCountBackLabel(70, 100), '30+');
+  });
+
+  it('counts only on the live site, on a deployed build', () => {
+    withCleanPlayCount(() => {
+      assertEquals(playCountAllowed(liveCountEnv().env), true, 'the live site counts');
+      assertEquals(playCountAllowed(liveCountEnv({ host: 'localhost' }).env), false);
+      assertEquals(
+        playCountAllowed(liveCountEnv({ host: 'rex-run-preview.netlify.app' }).env),
+        false,
+        'the preview address never counts'
+      );
+      assertEquals(playCountAllowed(liveCountEnv({ version: '__VERSION__' }).env), false);
+      assertEquals(playCountAllowed(liveCountEnv({ version: 'preview-abc1234' }).env), false);
+      assertEquals(playCountAllowed(liveCountEnv({ qaRun: true }).env), false, 'QA runs');
+      assertEquals(playCountAllowed(null), false);
+    });
+  });
+
+  it('never counts a browser that asks not to be tracked', () => {
+    withCleanPlayCount(() => {
+      assertEquals(playCountAllowed(liveCountEnv({ nav: { doNotTrack: '1' } }).env), false);
+      assertEquals(
+        playCountAllowed(liveCountEnv({ nav: { globalPrivacyControl: true } }).env),
+        false
+      );
+      const { env, sent } = liveCountEnv({ nav: { doNotTrack: '1' } });
+      assertEquals(sendPlayTick('updated', 300, 'bird', env), null);
+      assertEquals(sent.length, 0, 'nothing sent');
+      assert(Number.isNaN(PlayCountStore.lastDay()), 'and no last-played note is kept');
+    });
+  });
+
+  it('the off switch stops the count and forgets the last-played note', () => {
+    withCleanPlayCount(() => {
+      const { env, sent } = liveCountEnv();
+      sendPlayTick('updated', 300, 'bird', env);
+      assertEquals(sent.length, 1);
+      assertEquals(PlayCountStore.lastDay(), playCountToday(), 'note kept while counting');
+      PlayCountStore.setOff(true);
+      assert(Number.isNaN(PlayCountStore.lastDay()), 'note forgotten');
+      assertEquals(sendPlayTick('updated', 300, 'bird', env), null);
+      assertEquals(sent.length, 1, 'nothing more sent');
+      PlayCountStore.setOff(false);
+      assertEquals(playCountAllowed(env), true, 'and it can be turned back on');
+    });
+  });
+
+  it('a tick holds six coarse values and nothing else', () => {
+    withCleanPlayCount(() => {
+      const { env, sent } = liveCountEnv();
+      const first = sendPlayTick('daily', 287, 'tower', env);
+      assertEquals(
+        JSON.stringify(first),
+        JSON.stringify({ m: 'daily', s: 250, c: 'tower', r: '1', d: 'first', v: 'abc1234' })
+      );
+      assertEquals(sent[0], JSON.stringify(first), 'what is sent is exactly the tick');
+      const second = sendPlayTick('daily', 20, 'gap', env);
+      assertEquals(second.r, '2', 'second run of the visit');
+      assertEquals(second.d, 'same', 'played earlier today');
+      assertEquals(Object.keys(second).sort().join(''), 'cdmrsv');
+    });
+  });
+
+  it('a player who returns the next day is counted as back after 1 day', () => {
+    withCleanPlayCount(() => {
+      PlayCountStore.saveLastDay(playCountToday() - 1);
+      const { env } = liveCountEnv();
+      assertEquals(sendPlayTick('classic', 0, 'small', env).d, '1');
+    });
+  });
+
+  it('a failing send never throws into the game', () => {
+    withCleanPlayCount(() => {
+      const { env } = liveCountEnv({
+        send: () => {
+          throw new Error('blocked');
+        },
+      });
+      assertEquals(sendPlayTick('updated', 300, 'bird', env), null);
+    });
+  });
+
+  it('a run ended here (tests, localhost) is not counted', () => {
+    assertEquals(playCountAllowed(playCountEnv()), false);
+    const runs = playCount.runsThisVisit;
+    assertEquals(sendPlayTick('updated', 300, 'bird'), null);
+    assertEquals(playCount.runsThisVisit, runs);
+  });
+
+  it('the off switch shows on and locked when the browser asks not to track', () => {
+    withCleanPlayCount(() => {
+      const box = { checked: false, disabled: false };
+      syncPlayCountSwitch(box, { globalPrivacyControl: true });
+      assertEquals(box.checked, true);
+      assertEquals(box.disabled, true);
+      syncPlayCountSwitch(box, {});
+      assertEquals(box.checked, false);
+      assertEquals(box.disabled, false);
+      PlayCountStore.setOff(true);
+      syncPlayCountSwitch(box, {});
+      assertEquals(box.checked, true, 'reflects the saved choice');
+    });
+  });
+
+  // Static checks on the page and the store, so Node only.
+  const IN_NODE_PC = typeof require === 'function';
+  const readRepoFile = (rel) =>
+    require('fs').readFileSync(require('path').join(__dirname, '..', '..', rel), 'utf8');
+
+  it('the page carries the note, the off switch and the version stamp', () => {
+    if (!IN_NODE_PC) return;
+    const html = readRepoFile('index.html');
+    assert(/<details id="count-note">/.test(html), 'the About the play count note');
+    assert(/id="count-off"/.test(html), 'the off switch');
+    assert(/<meta name="rex-version" content="__VERSION__" \/>/.test(html), 'version stamp');
+  });
+
+  it('the store accepts every value the game can send', () => {
+    if (!IN_NODE_PC) return;
+    const worker = readRepoFile('play-count/worker.js');
+    const sends = [1, 2, 3, 4, 6, 11].map(playCountRunLabel);
+    sends.push(...[NaN, 100, 99, 98, 90, 1].map((d) => playCountBackLabel(d, 100)));
+    sends.push(MODES.CLASSIC, MODES.UPDATED, MODES.DAILY, 'gap');
+    sends.push(...GAME_CONFIG.OBSTACLE_TYPES.map((t) => t.id));
+    sends.forEach((v) => assert(worker.includes("'" + v + "'"), 'the store knows ' + v));
+    assert(worker.includes("'https://" + PLAY_COUNT_HOST + "'"), 'the store takes the live site');
+  });
+});

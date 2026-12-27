@@ -37,7 +37,7 @@ function keyBelongsToFocusedControl(event) {
   if (event.code !== 'Space' && event.code !== 'Enter') return false;
   const target = event.target;
   if (!target || typeof target.closest !== 'function') return false;
-  if (!target.closest('button, a, input, select, textarea')) return false;
+  if (!target.closest('button, a, input, select, textarea, summary')) return false;
   // A mouse click or tap also focuses a button in Chrome and Firefox. Only
   // focus the keyboard put there keeps Space; after a click, Space jumps.
   return !focusSource.byPointer;
@@ -171,7 +171,12 @@ function handleTapZone(event) {
   if (isMultiTouch(event)) return;
   const target = event.target;
   if (target === canvas) return;
-  if (target && typeof target.closest === 'function' && target.closest('button, a, input')) return;
+  if (
+    target &&
+    typeof target.closest === 'function' &&
+    target.closest('button, a, input, #count-note')
+  )
+    return;
   const touch = event.changedTouches && event.changedTouches[0];
   if (!touch || typeof canvas.getBoundingClientRect !== 'function') return;
   if (touch.clientY < canvas.getBoundingClientRect().bottom) return;
@@ -362,6 +367,22 @@ function fallbackCopyDaily(btn, text) {
 // Success flashes Copied. Dismissing the sheet, or a sheet that is
 // already open, does not flash and does not copy. A missing API, a sync
 // throw, or any other rejection falls back to today's clipboard write.
+// "About the play count" note (PC1): the off switch. A browser that asks not
+// to be tracked is never counted, so the switch shows on and locked.
+function syncPlayCountSwitch(box, nav) {
+  if (!box) return;
+  const asked = browserAsksNotToTrack(nav);
+  box.checked = asked || PlayCountStore.isOff();
+  box.disabled = asked;
+}
+const countOffBox = document.getElementById('count-off');
+if (countOffBox && countOffBox.addEventListener) {
+  syncPlayCountSwitch(countOffBox, typeof navigator !== 'undefined' ? navigator : null);
+  countOffBox.addEventListener('change', () => {
+    PlayCountStore.setOff(!!countOffBox.checked);
+  });
+}
+
 const shareBtn = document.getElementById('share-btn');
 if (shareBtn && shareBtn.addEventListener) {
   const onShareTap = (event) => {
