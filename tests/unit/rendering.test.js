@@ -3809,3 +3809,173 @@ describe('Jointed Rex (M9)', () => {
     });
   });
 });
+
+describe('Bones on the road', () => {
+  const bonesRun = (mode, fn) => {
+    const orig = { mode: game.mode, fillRect: ctx.fillRect, fillStyle: ctx.fillStyle };
+    game.mode = mode;
+    try {
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+      game.state = STATE.RUNNING;
+      return fn();
+    } finally {
+      ctx.fillRect = orig.fillRect;
+      ctx.fillStyle = orig.fillStyle;
+      game.mode = orig.mode;
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+    }
+  };
+  // Scroll the road until a fossil is fully on screen; returns it.
+  const bonesFind = (fromRoadX = 0) => {
+    for (let x = fromRoadX; x < fromRoadX + 3 * FOSSIL_SPACING; x += 10) {
+      game.roadX = x;
+      const seen = visibleFossils();
+      if (seen.length && seen[0].x > 100 && seen[0].x < 400) return seen[0];
+    }
+    return null;
+  };
+
+  it('every shape is a small pixel grid that fits under the ground line', () => {
+    for (const [kind, rows] of Object.entries(FOSSIL_SHAPES)) {
+      assert(rows.length >= 4 && rows.length <= 11, kind + ' fits the soil band');
+      assert(rows[0].length <= 30, kind + ' stays small');
+      for (const row of rows) {
+        assertEquals(row.length, rows[0].length, kind + ' rows are one width');
+        assert(/^[#.]+$/.test(row), kind + ' uses only # and .');
+      }
+    }
+  });
+
+  it('every era buries its own shapes, shared with no other era', () => {
+    const seen = {};
+    for (const era of ERAS) {
+      const pair = ERA_FOSSILS[era.id];
+      assert(Array.isArray(pair) && pair.length >= 1, era.id + ' has fossils');
+      for (const kind of pair) {
+        assert(FOSSIL_SHAPES[kind], kind + ' is a shape');
+        assert(!seen[kind], kind + ' belongs to one era');
+        seen[kind] = true;
+      }
+    }
+  });
+
+  it('the start of the road is bare, then fossils come by, never two close together', () => {
+    bonesRun(MODES.UPDATED, () => {
+      game.roadX = 0;
+      assertEquals(visibleFossils().length, 0, 'none on the start screen');
+      let count = 0;
+      let lastSlot = 0;
+      for (let x = 0; x < 10 * FOSSIL_SPACING; x += 20) {
+        game.roadX = x;
+        const seen = visibleFossils();
+        assert(seen.length <= 1, 'at most one on screen');
+        if (seen.length && seen[0].slot !== lastSlot) {
+          count++;
+          lastSlot = seen[0].slot;
+        }
+      }
+      assert(count >= 8 && count <= 10, 'about one per stretch of road, got ' + count);
+    });
+  });
+
+  it('a fossil scrolls with the ground and keeps its shape', () => {
+    bonesRun(MODES.UPDATED, () => {
+      const first = bonesFind();
+      assert(first, 'found a fossil');
+      assert(ERA_FOSSILS.desert.includes(first.kind), 'a desert shape at the start');
+      const at = game.roadX;
+      game.roadX = at + 50;
+      const later = visibleFossils()[0];
+      assertEquals(later.x, first.x - 50, 'moves exactly with the road');
+      // The run reaches the canyon while it is still on screen.
+      const origScore = game.score;
+      game.score = ERAS[1].from + 30;
+      assertEquals(visibleFossils()[0].kind, first.kind, 'no change at an era change');
+      game.score = origScore;
+    });
+  });
+
+  it('a fossil that comes into view in a later era takes that era shape', () => {
+    bonesRun(MODES.UPDATED, () => {
+      game.score = ERAS[2].from + 60;
+      const fossil = bonesFind(4 * FOSSIL_SPACING);
+      assert(fossil, 'found a fossil');
+      assert(ERA_FOSSILS[ERAS[2].id].includes(fossil.kind), 'a swamp shape, got ' + fossil.kind);
+    });
+  });
+
+  it('the same run seed buries the same fossils, and a new run starts clean', () => {
+    bonesRun(MODES.UPDATED, () => {
+      bonesFind();
+      assert(Object.keys(game.fossilKinds).length > 0, 'a shape was kept');
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+      assertEquals(Object.keys(game.fossilKinds).length, 0, 'reset clears the kept shapes');
+    });
+    bonesRun(MODES.UPDATED, () => {
+      game.runSeed = 1234;
+      const a = bonesFind();
+      const roadA = game.roadX;
+      game.fossilKinds = {};
+      game.runSeed = 1234;
+      const b = bonesFind();
+      assertEquals(game.roadX, roadA, 'same spot on the road');
+      assertEquals(b.kind, a.kind, 'same shape');
+    });
+  });
+
+  it('is painted with the ground, in the ground ink, under the ground line', () => {
+    bonesRun(MODES.UPDATED, () => {
+      const fossil = bonesFind();
+      const rects = [];
+      ctx.fillRect = (x, y, w, h) => rects.push({ x, y, w, h, fill: ctx.fillStyle });
+      drawGround();
+      const line = GAME_CONFIG.CANVAS_H - 16;
+      const mine = rects.filter((r) => r.w <= 1.5 && r.h <= 1.5);
+      assert(mine.length > 10, 'the shape is painted');
+      for (const r of mine) {
+        assert(r.y > line, 'below the ground line, out of the obstacle lane');
+        assert(r.y + r.h <= GAME_CONFIG.CANVAS_H, 'on the canvas');
+        assert(r.x >= fossil.x && r.x < fossil.x + fossil.rows[0].length, 'inside its box');
+        assertEquals(r.fill, groundTintColor(), 'ground ink');
+      }
+    });
+  });
+
+  it('Classic has none', () => {
+    bonesRun(MODES.CLASSIC, () => {
+      for (let x = 0; x < 4 * FOSSIL_SPACING; x += 20) {
+        game.roadX = x;
+        assertEquals(visibleFossils().length, 0);
+      }
+      const rects = [];
+      ctx.fillRect = (x, y, w, h) => rects.push({ w, h });
+      drawGround();
+      assertEquals(rects.filter((r) => r.w <= 1.5 && r.h <= 1.5).length, 0);
+    });
+  });
+
+  it('never draws on the course or scenery random streams', () => {
+    bonesRun(MODES.UPDATED, () => {
+      game.rng = mulberry32(99);
+      game.sceneryRng = mulberry32(98);
+      const origRandom = Math.random;
+      let cosmetic = 0;
+      Math.random = () => {
+        cosmetic++;
+        return 0.5;
+      };
+      try {
+        bonesFind();
+        drawFossils();
+      } finally {
+        Math.random = origRandom;
+      }
+      assertEquals(cosmetic, 0, 'no Math.random');
+      assertEquals(game.rng(), mulberry32(99)(), 'course stream untouched');
+      assertEquals(game.sceneryRng(), mulberry32(98)(), 'scenery stream untouched');
+    });
+  });
+});

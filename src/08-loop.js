@@ -47,6 +47,7 @@ function resetGame() {
   game.animFrame = 0;
   game.groundX = 0;
   game.roadX = 0;
+  game.fossilKinds = {};
   game.nextObstacleRoadX = firstObstacleRoadX();
   game.currentSpeed = GAME_CONFIG.INITIAL_SPEED;
   game.lastObstacleX = -300;

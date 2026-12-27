@@ -54,6 +54,11 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.updateClouds = updateClouds;
   global.drawClouds = drawClouds;
   global.drawGround = drawGround;
+  global.visibleFossils = visibleFossils;
+  global.drawFossils = drawFossils;
+  global.FOSSIL_SHAPES = FOSSIL_SHAPES;
+  global.ERA_FOSSILS = ERA_FOSSILS;
+  global.FOSSIL_SPACING = FOSSIL_SPACING;
   global.spawnObstacle = spawnObstacle;
   global.updateObstacles = updateObstacles;
   global.drawObstacles = drawObstacles;
