@@ -75,6 +75,11 @@ const GAME_CONFIG = Object.freeze({
   COMBO_NOTE_BASE_HZ: 523.25,
   COMBO_NOTE_MAX_STEPS: 10,
   COMBO_POP_FRAMES: 12,
+  // Close shave: an obstacle cleared with CLOSE_SHAVE_PX or less between the
+  // dino's hitbox and the obstacle's gets a spark and a soft tick (Updated
+  // and Daily). It only decides when the effect shows; nothing in the run
+  // reads it.
+  CLOSE_SHAVE_PX: 6,
   SLIDE_FRAMES: 32,
   SLIDE_HEIGHT: 24,
   SLIDE_CANCEL_FRAMES: 8,
@@ -2169,6 +2174,11 @@ const audio = {
   // Move combo (M7): each step climbs the major pentatonic scale.
   comboNote(n) {
     this.blip(comboNoteHz(n), 110, 'triangle', 0.045);
+  },
+  // Close shave: a soft, very short high tick, quieter than every other
+  // blip so it sits under a combo note that lands on the same obstacle.
+  closeShave() {
+    this.blip(1760 + (Math.random() - 0.5) * 60, 45, 'sine', 0.028);
   },
   milestone() {
     this.blip(880, 120, 'triangle', 0.05);

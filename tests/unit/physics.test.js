@@ -2244,6 +2244,141 @@ describe('Move combo (M7)', () => {
   });
 });
 
+describe('Close shave', () => {
+  const shaveRun = (mode, fn) => {
+    const orig = { mode: game.mode, tick: audio.closeShave };
+    let ticks = 0;
+    game.mode = mode;
+    try {
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+      game.state = STATE.RUNNING;
+      audio.closeShave = () => ticks++;
+      return fn(() => ticks);
+    } finally {
+      audio.closeShave = orig.tick;
+      game.mode = orig.mode;
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+    }
+  };
+  const shaveLive = () => Particles.particles.filter((p) => p.life > 0).length;
+  // A cactus under the dino, whose padded top is `gap` px below the dino's
+  // padded feet, then the same cactus once it is behind the dino.
+  const shaveCactus = (gap) => {
+    const feet = dino.y + dino.height - GAME_CONFIG.DINO_PAD_Y_BOT;
+    const obs = { x: dino.x, y: feet + gap - GAME_CONFIG.OBS_PAD_Y, width: 20, height: 40 };
+    game.obstacles.push(obs);
+    return obs;
+  };
+  const shavePass = (obs) => {
+    obs.x = dino.x - obs.width - 10;
+    updateCloseShave();
+  };
+
+  it('clearing an obstacle by a hair counts once, with a spark and a tick', () => {
+    shaveRun(MODES.UPDATED, (ticks) => {
+      dino.isJumping = true;
+      dino.y = 60;
+      const obs = shaveCactus(GAME_CONFIG.CLOSE_SHAVE_PX);
+      updateCloseShave();
+      assertEquals(game.closeShaves, 0, 'nothing while still over it');
+      shavePass(obs);
+      assertEquals(game.closeShaves, 1);
+      assertEquals(ticks(), 1);
+      assert(shaveLive() > 0, 'spark emitted');
+      updateCloseShave();
+      assertEquals(game.closeShaves, 1, 'each obstacle counts once');
+    });
+  });
+
+  it('a comfortable clearance is not a close shave', () => {
+    shaveRun(MODES.UPDATED, (ticks) => {
+      dino.isJumping = true;
+      dino.y = 60;
+      shavePass(shaveCactus(GAME_CONFIG.CLOSE_SHAVE_PX + 1));
+      assertEquals(game.closeShaves, 0);
+      assertEquals(ticks(), 0);
+      assertEquals(shaveLive(), 0);
+    });
+  });
+
+  it('the closest moment counts, not the last one', () => {
+    shaveRun(MODES.UPDATED, () => {
+      dino.isJumping = true;
+      dino.y = 60;
+      const obs = shaveCactus(2);
+      updateCloseShave();
+      dino.y -= 30; // still rising as it leaves
+      updateCloseShave();
+      shavePass(obs);
+      assertEquals(game.closeShaves, 1);
+    });
+  });
+
+  it('sliding just under a bird counts too', () => {
+    shaveRun(MODES.UPDATED, () => {
+      dino.slideFrames = 10;
+      const head = dino.y + dino.height - GAME_CONFIG.SLIDE_HEIGHT + GAME_CONFIG.DINO_PAD_Y_TOP;
+      const bird = { x: dino.x, y: head - 3 - 20, width: 30, height: 20 };
+      game.obstacles.push(bird);
+      updateCloseShave();
+      shavePass(bird);
+      assertEquals(game.closeShaves, 1);
+    });
+  });
+
+  it('an obstacle the dino was never over, a gap and a ramp never count', () => {
+    shaveRun(MODES.UPDATED, () => {
+      dino.isJumping = true;
+      dino.y = 60;
+      game.obstacles.push({ x: dino.x - 60, y: 100, width: 20, height: 40 });
+      updateCloseShave();
+      const pit = shaveCactus(1);
+      pit.terrain = true;
+      const ramp = shaveCactus(1);
+      ramp.render = 'ramp';
+      updateCloseShave();
+      shavePass(pit);
+      shavePass(ramp);
+      assertEquals(game.closeShaves, 0);
+    });
+  });
+
+  it('Classic never counts one, and a new run starts at zero', () => {
+    shaveRun(MODES.CLASSIC, (ticks) => {
+      dino.isJumping = true;
+      dino.y = 60;
+      const obs = shaveCactus(1);
+      updateCloseShave();
+      shavePass(obs);
+      assertEquals(game.closeShaves, 0);
+      assertEquals(ticks(), 0);
+    });
+    shaveRun(MODES.UPDATED, () => {
+      game.closeShaves = 3;
+      resetGame();
+      cancelAnimationFrame(game.animationFrameId);
+      assertEquals(game.closeShaves, 0);
+    });
+  });
+
+  it('never changes the score, the speed or the course', () => {
+    const play = (px) => {
+      return shaveRun(MODES.UPDATED, () => {
+        game.rng = mulberry32(7);
+        dino.isJumping = true;
+        dino.y = 60;
+        const obs = shaveCactus(px);
+        updateCloseShave();
+        shavePass(obs);
+        return [game.score, game.currentSpeed, game.nextSpawnGap, game.rng()].join(',');
+      });
+    };
+    assertEquals(play(1), play(50));
+  });
+});
+
 describe('Gaps in the ground (G1)', () => {
   const g1Run = (mode, fn) => {
     const origMode = game.mode;

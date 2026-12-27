@@ -430,6 +430,47 @@ function updateCombo() {
   }
 }
 
+// Close shave (Updated and Daily). While the dino's hitbox is over or under
+// an obstacle's, the smallest gap between the two is kept on the obstacle.
+// Once the obstacle is behind the dino, a gap of CLOSE_SHAVE_PX or less is a
+// close shave: a small spark where the two nearly touched and a soft tick.
+// Display and sound only: it never touches score, speed, spawning or
+// game.rng(). A gap in the ground and a ramp have nothing to graze.
+function updateCloseShave() {
+  if (!isUpdatedMode()) return;
+  const box = dinoHitbox();
+  const dl = box.x + GAME_CONFIG.DINO_PAD_X;
+  const dr = box.x + box.width - GAME_CONFIG.DINO_PAD_X;
+  const dt = box.y + GAME_CONFIG.DINO_PAD_Y_TOP;
+  const db = box.y + box.height - GAME_CONFIG.DINO_PAD_Y_BOT;
+  for (const obs of game.obstacles) {
+    if (obs.terrain || obs.render === 'ramp' || obs.shaveDone) continue;
+    const ol = obs.x + GAME_CONFIG.OBS_PAD_X;
+    const or_ = obs.x + obs.width - GAME_CONFIG.OBS_PAD_X;
+    if (dr <= ol) continue; // still ahead
+    const ot = obs.y + GAME_CONFIG.OBS_PAD_Y;
+    const ob = obs.y + obs.height;
+    if (dl < or_) {
+      // Over it (feet above its top) or under it (head below its underside).
+      const over = ot - db;
+      const gap = Math.max(over, dt - ob);
+      if (!(gap >= obs.shaveGap)) {
+        obs.shaveGap = gap;
+        // Where they nearly touched, kept relative to the obstacle.
+        obs.shaveDx = (Math.max(dl, ol) + Math.min(dr, or_)) / 2 - obs.x;
+        obs.shaveY = over >= 0 ? ot - over / 2 : ob + gap / 2;
+      }
+      continue;
+    }
+    obs.shaveDone = true;
+    if (obs.shaveGap <= GAME_CONFIG.CLOSE_SHAVE_PX) {
+      game.closeShaves++;
+      Particles.emit('shave', obs.x + obs.shaveDx, obs.shaveY);
+      audio.closeShave();
+    }
+  }
+}
+
 // Fast fall (F3): Down, S or a swipe down while airborne. On the ground it
 // does nothing. A jump buffered during the same flight is dropped, so the
 // swipe that starts with a touch does not bounce straight back up.
