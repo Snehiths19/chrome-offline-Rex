@@ -680,6 +680,175 @@ function groundSpriteForTint() {
   return canvasEl;
 }
 
+// --- Bones on the road (Updated and Daily only) ---
+// Fossils buried in the ground: small pixel shapes in the soil band under
+// the ground line, in the ground's own ink, a different pair in each era.
+// Scenery only (Atmosphere): they sit below the line, never in the obstacle
+// lane, and nothing in the run reads them. Each one has a fixed spot on the
+// road (one per FOSSIL_SPACING px, placed by the run seed, so the Daily has
+// the same ones for everyone) and scrolls with the ground, with no motion of
+// its own, so reduced motion needs no special case. No game.rng() and no
+// Math.random(). Classic has none.
+const FOSSIL_SPACING = 3000; // px of road per fossil
+const FOSSIL_TOP_FROM_BOTTOM = 13; // first row, just under the ground line
+const FOSSIL_SHAPES = Object.freeze({
+  bone: [
+    '.##..............##.',
+    '####............####',
+    '.##################.',
+    '.##################.',
+    '####............####',
+    '.##..............##.',
+  ],
+  ribs: [
+    '##########################',
+    '##########################',
+    '.##...##...##...##...##...',
+    '.##...##...##...##...##...',
+    '.##...##...##...##..##....',
+    '..##...##..##...##........',
+    '...##...##..##............',
+    '....##...##...............',
+  ],
+  ammonite: [
+    '...######...',
+    '..#......#..',
+    '.#..####..#.',
+    '#..#....#..#',
+    '#.#..##..#.#',
+    '#.#.#..#.#.#',
+    '#.#.#.##.#.#',
+    '#.#..#...#.#',
+    '#..#..###..#',
+    '.#..#.....#.',
+    '..#..#####..',
+  ],
+  skull: [
+    '....########........',
+    '..############......',
+    '.####..###########..',
+    '.####..############.',
+    '.##################.',
+    '..#################.',
+    '...####.#.#.#.#.#...',
+    '....###.............',
+    '.....#############..',
+    '......#.#.#.#.#.#...',
+  ],
+  fish: [
+    '....###...................',
+    '..######..#..#..#..#....#.',
+    '.###.###..#..#..#..#...##.',
+    '#########################.',
+    '.#######..#..#..#..#...##.',
+    '..######..#..#..#..#....#.',
+    '....###...................',
+  ],
+  fern: [
+    '..#...#...#...#...#.....',
+    '...#...#...#...#...#....',
+    '....#...#...#...#...#...',
+    '########################',
+    '....#...#...#...#...#...',
+    '...#...#...#...#...#....',
+    '..#...#...#...#...#.....',
+  ],
+  footprint: [
+    '.##....##....##.',
+    '.##....##....##.',
+    '.###...##...###.',
+    '..###..##..###..',
+    '...###.##.###...',
+    '....########....',
+    '.....######.....',
+    '.....######.....',
+    '......####......',
+  ],
+  eggs: [
+    '..###....###....###..',
+    '.#####..#####..#####.',
+    '#######.#####.#######',
+    '#######.#####.#######',
+    '.#####..#####..#####.',
+    '..###....###....###..',
+  ],
+});
+// The pair each era buries, by era id (ERAS).
+const ERA_FOSSILS = Object.freeze({
+  desert: ['bone', 'ribs'],
+  canyon: ['ammonite', 'skull'],
+  swamp: ['fish', 'fern'],
+  volcano: ['footprint', 'eggs'],
+});
+
+// A whole-number hash of a road slot and the run seed, 0 to 2^32 - 1.
+function fossilHash(slot) {
+  let h = (Math.imul(slot + 1, 0x9e3779b1) ^ game.runSeed) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
+// Where slot `slot`'s fossil lies on the road: anywhere in the first half
+// of its slot, so two never sit close together.
+function fossilRoadX(slot) {
+  return slot * FOSSIL_SPACING + (fossilHash(slot) % (FOSSIL_SPACING / 2));
+}
+
+// Its shape: one of the pair of the era the run is in when the fossil first
+// comes into view, kept in game.fossilKinds so it never changes while it
+// crosses the screen at an era change.
+function fossilKind(slot) {
+  if (!game.fossilKinds[slot]) {
+    const pair = ERA_FOSSILS[eraAt().id] || ERA_FOSSILS.desert;
+    game.fossilKinds[slot] = pair[(fossilHash(slot) >>> 20) % pair.length];
+  }
+  return game.fossilKinds[slot];
+}
+
+// The fossils on screen now: { slot, kind, rows, x } with x on the canvas.
+// A spot on the road enters at the right edge once the road has scrolled
+// that far. Slot 0, the start screen's ground, stays bare.
+const FOSSIL_MAX_WIDTH = Math.max(...Object.values(FOSSIL_SHAPES).map((rows) => rows[0].length));
+function visibleFossils() {
+  if (!isUpdatedMode()) return [];
+  const W = GAME_CONFIG.CANVAS_W;
+  const out = [];
+  const last = Math.floor((game.roadX + W) / FOSSIL_SPACING);
+  for (let slot = Math.max(1, last - 1); slot <= last; slot++) {
+    const x = Math.round(W + fossilRoadX(slot) - game.roadX);
+    if (x >= W || x + FOSSIL_MAX_WIDTH <= 0) continue;
+    const kind = fossilKind(slot);
+    const rows = FOSSIL_SHAPES[kind];
+    if (x + rows[0].length > 0) out.push({ slot, kind, rows, x });
+  }
+  return out;
+}
+
+// Painted by drawGround, in its ink and at its opacity, so day, dusk and
+// night treat a fossil exactly like the pebbles around it. A gap in the
+// ground (drawn later) covers any part that falls inside it.
+function drawFossils() {
+  const fossils = visibleFossils();
+  if (!fossils.length) return;
+  ctx.fillStyle = groundTintColor();
+  const top = GAME_CONFIG.CANVAS_H - FOSSIL_TOP_FROM_BOTTOM;
+  // One small square per pixel of the shape, each reaching half a pixel into
+  // a filled neighbour to its right and below, so the shape stays solid when
+  // the canvas is scaled by a fraction.
+  for (const fossil of fossils) {
+    const rows = fossil.rows;
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < rows[r].length; c++) {
+        if (rows[r][c] !== '#') continue;
+        const w = rows[r][c + 1] === '#' ? 1.5 : 1;
+        const h = r + 1 < rows.length && rows[r + 1][c] === '#' ? 1.5 : 1;
+        ctx.fillRect(fossil.x + c, top + r, w, h);
+      }
+    }
+  }
+}
+
 function drawGround() {
   const alpha = groundPaintAlpha();
   const previousAlpha = ctx.globalAlpha;
@@ -701,6 +870,7 @@ function drawGround() {
       groundImage.width,
       groundImage.height
     );
+    drawFossils();
   } finally {
     ctx.globalAlpha = previousAlpha;
   }
