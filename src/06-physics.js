@@ -432,7 +432,7 @@ function updateCombo() {
 
 // Close shave (Updated and Daily). While the dino's hitbox is over or under
 // an obstacle's, the smallest gap between the two is kept on the obstacle.
-// Once the obstacle is behind the dino, a gap of CLOSE_SHAVE_PX or less is a
+// Once the two move apart again, a gap of CLOSE_SHAVE_PX or less is a
 // close shave: a small spark where the two nearly touched and a soft tick.
 // Display and sound only: it never touches score, speed, spawning or
 // game.rng(). A gap in the ground and a ramp have nothing to graze.
@@ -450,23 +450,27 @@ function updateCloseShave() {
     if (dr <= ol) continue; // still ahead
     const ot = obs.y + GAME_CONFIG.OBS_PAD_Y;
     const ob = obs.y + obs.height;
+    let away = true; // behind the dino, or moving apart again
     if (dl < or_) {
       // Over it (feet above its top) or under it (head below its underside).
       const over = ot - db;
       const gap = Math.max(over, dt - ob);
+      away = gap > obs.shaveGap;
       if (!(gap >= obs.shaveGap)) {
         obs.shaveGap = gap;
         // Where they nearly touched, kept relative to the obstacle.
         obs.shaveDx = (Math.max(dl, ol) + Math.min(dr, or_)) / 2 - obs.x;
         obs.shaveY = over >= 0 ? ot - over / 2 : ob + gap / 2;
       }
-      continue;
     }
-    obs.shaveDone = true;
-    if (obs.shaveGap <= GAME_CONFIG.CLOSE_SHAVE_PX) {
+    // The closest moment has passed: now is when the spark belongs.
+    if (away && obs.shaveGap <= GAME_CONFIG.CLOSE_SHAVE_PX) {
+      obs.shaveDone = true;
       game.closeShaves++;
       Particles.emit('shave', obs.x + obs.shaveDx, obs.shaveY);
       audio.closeShave();
+    } else if (dl >= or_) {
+      obs.shaveDone = true;
     }
   }
 }
