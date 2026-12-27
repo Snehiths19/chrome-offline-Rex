@@ -2364,18 +2364,19 @@ describe('Close shave', () => {
   });
 
   it('never changes the score, the speed or the course', () => {
-    const play = (px) => {
-      return shaveRun(MODES.UPDATED, () => {
-        game.rng = mulberry32(7);
-        dino.isJumping = true;
-        dino.y = 60;
-        const obs = shaveCactus(px);
-        updateCloseShave();
-        shavePass(obs);
-        return [game.score, game.currentSpeed, game.nextSpawnGap, game.rng()].join(',');
-      });
-    };
-    assertEquals(play(1), play(50));
+    shaveRun(MODES.UPDATED, () => {
+      game.rng = mulberry32(7);
+      dino.isJumping = true;
+      dino.y = 60;
+      const obs = shaveCactus(1);
+      const run = () => [game.score, game.currentSpeed, game.nextSpawnGap, game.lastObstacleX];
+      const before = run().join(',');
+      updateCloseShave();
+      shavePass(obs);
+      assertEquals(game.closeShaves, 1, 'the close shave happened');
+      assertEquals(run().join(','), before, 'score, speed and spawn state untouched');
+      assertEquals(game.rng(), mulberry32(7)(), 'course stream untouched');
+    });
   });
 });
 
