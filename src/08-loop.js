@@ -84,7 +84,6 @@ function resetGame() {
   game.runSeed = takeRunSeed();
   game.rng = mulberry32(game.runSeed);
   game.sceneryRng = mulberry32(sceneryRunSeed(game.runSeed));
-  resetGhostRun();
   game.dailyBest = ScoreStore.loadDailyBest();
   const shareBtnEl = document.getElementById('share-btn');
   if (shareBtnEl && shareBtnEl.style) shareBtnEl.style.display = 'none';
@@ -198,7 +197,6 @@ function drawDead() {
     drawClouds();
     drawObstacles();
     Particles.draw();
-    drawGhost();
     drawDino();
     drawScore();
     ctx.restore();
@@ -240,7 +238,6 @@ function drawWaiting() {
   drawHills();
   drawGround();
   drawClouds();
-  drawGhost();
   drawDino();
   drawScore();
   drawGetReadyOverlay();
@@ -316,7 +313,6 @@ function updateRunning() {
   const scroll = worldScroll();
   game.groundX -= scroll;
   game.roadX += scroll;
-  noteGhostScroll(scroll);
   if (imageReady(groundImage) && game.groundX <= -groundImage.width) game.groundX = 0;
 
   // Lazy-init stars once when night is full. Skipped under reduce-motion
@@ -428,7 +424,6 @@ function updateRunning() {
     // ?qaCluster=1 / ?qaBig=1 may replace this one type. The roll above already ran.
     const type = qaBigOverride(qaClusterOverride(params.type));
     spawnObstacle(type, spawnX, spawnSpeed);
-    noteGhostSpawns();
     noteSpawnForDeathLog(consumedGap, type.id, game.currentSpeed);
     game.lastObstacleX = spawnX;
     // The gap counts from an obstacle's left edge. A long row (M5) adds its
@@ -540,7 +535,6 @@ function updateRunning() {
   }
 
   updateRexMotion();
-  recordGhostFrame();
 
   // NEW BEST badge — first time this run's score exceeds the stored high score.
   // Updated and Daily start the shorter quiet countdown. Classic keeps
@@ -570,7 +564,6 @@ function endRun(cause) {
   audio.death();
   vibrateOnDeath();
   const finalScore = Math.floor(game.score);
-  finishGhostRun(finalScore);
   const runResult = computeRunResult(finalScore, game.highScore);
   game.isNewBest = runResult.isNewBest;
   game.isFirstRun = runResult.isFirst;
@@ -627,7 +620,6 @@ function drawRunning() {
   drawGround();
   drawObstacles();
   runFeatureDraws('foreground'); // Particles.draw
-  drawGhost();
   drawDino();
   if (kick) ctx.restore();
   drawScore();

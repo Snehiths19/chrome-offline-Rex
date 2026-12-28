@@ -2380,3 +2380,20 @@ describe('Daily streak (preview)', () => {
     game.dailyBest = origBest;
   });
 });
+
+describe('No ghost in the Daily (removed 2026-12-28)', () => {
+  it('nothing of the ghost is left to call', () => {
+    [
+      'drawGhost',
+      'recordGhostFrame',
+      'finishGhostRun',
+      'resetGhostRun',
+      'refreshGhostButton',
+    ].forEach((name) => assertEquals(typeof testGlobal[name], 'undefined', name + ' is gone'));
+  });
+
+  it('no ghost keys are in the tuning panel', () => {
+    assert(!TUNABLE_KEYS.some((k) => k.startsWith('GHOST_')), 'no GHOST_ tunables');
+    assert(!Object.keys(GAME_CONFIG).some((k) => k.startsWith('GHOST_')), 'no GHOST_ config');
+  });
+});
