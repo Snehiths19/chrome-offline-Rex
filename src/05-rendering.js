@@ -109,6 +109,30 @@ function getBackgroundColor(s) {
   return channelsToHex(mixChannels(hexChannels(day), hexChannels(NIGHT_SKY), t));
 }
 
+// How bright a colour reads, 0 (black) to 1 (white): WCAG relative luminance.
+function hexLuminance(hex) {
+  const ch = hexChannels(hex) || [255, 255, 255];
+  const lin = ch.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+// The ink for words drawn straight on the sky (score, combo, milestone label):
+// black or white. In Updated and Daily it is whichever stands out more from
+// the sky as it is painted this frame, so the score never goes white on a sky
+// that is still pale at the start of dusk. Classic keeps its original rule
+// (white from DAY_NIGHT_START on).
+function hudInk() {
+  if (!isUpdatedMode()) {
+    return scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  }
+  const sky = hexLuminance(getBackgroundColor(game.score));
+  // Contrast with white is 1.05 / (sky + 0.05); with black, (sky + 0.05) / 0.05.
+  return 1.05 / (sky + 0.05) > (sky + 0.05) / 0.05 ? '#ffffff' : '#000000';
+}
+
 // How much daylight is left: 1 by day, easing to 0 across twilight. Reduced
 // motion holds 1 until DAY_NIGHT_END, then snaps to 0.
 function daylight() {
@@ -1935,7 +1959,7 @@ function scorePopScale(t) {
 }
 
 function paintHudScore() {
-  const color = scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  const color = hudInk();
   ctx.fillStyle = color;
   ctx.font = '20px ' + cfg('SCORE_FONT_FAMILY');
   ctx.textAlign = 'left';
@@ -1960,7 +1984,7 @@ function paintHudScore() {
 // Daily only, with a small pop on each new step (no pop under reduced motion).
 function drawCombo() {
   if (!isUpdatedMode() || !(game.combo >= 2)) return;
-  const color = scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  const color = hudInk();
   const x = GAME_CONFIG.CANVAS_W - GAME_CONFIG.SCORE_X_OFFSET;
   const y = GAME_CONFIG.SCORE_Y + 22;
   const pop = reducedMotion ? 0 : Math.max(0, game.comboPopFrames) / GAME_CONFIG.COMBO_POP_FRAMES;
@@ -2467,7 +2491,7 @@ function milestonePeakAlpha() {
 }
 
 function milestoneLabelFill() {
-  return scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  return hudInk();
 }
 
 // Null once the Updated/Daily word has left. Classic always has a paint

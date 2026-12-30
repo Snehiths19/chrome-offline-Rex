@@ -147,6 +147,8 @@ export default [
         ctx: 'readonly',
         dino: 'readonly',
         getBackgroundColor: 'readonly',
+        hudInk: 'readonly',
+        hexLuminance: 'readonly',
         setPageBackground: 'readonly',
         drawBackground: 'readonly',
         starFadeAlpha: 'readonly',
