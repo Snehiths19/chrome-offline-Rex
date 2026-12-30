@@ -196,20 +196,89 @@ function measureCanvasCssSize(wrapper, viewportWidth, viewportHeight) {
 // in src/05-rendering.js reads it.
 let canvasCssScale = 1;
 
+// Tall view (preview): on a touch phone held upright, Updated and Daily get
+// a canvas twice as tall as the 3:1 strip. The world is drawn a quarter
+// larger (the left TALL_VIEW_W of the 600px road is in view), sits on the
+// bottom edge, and the extra height above it is more sky. Words on the
+// canvas (score, Game Over) keep their size and sit in a band at the top.
+// It is paint only: the sim, hitboxes, spawns and the score never read it.
+// Classic and every other screen shape keep the 3:1 canvas.
+const TALL_VIEW_W = 480;
+const TALL_VIEW_RATIO = 2 / 3; // canvas height over width
+// Device px per logical px and the offset of each paint layer: [sx, sy, tx, ty].
+const view = { tall: false, world: [1, 1, 0, 0], hud: [1, 1, 0, 0] };
+
+function tallViewWanted() {
+  return (
+    bootGate.files &&
+    game.mode !== MODES.CLASSIC &&
+    mediaMatches('(hover: none) and (pointer: coarse) and (orientation: portrait)')
+  );
+}
+
+// Point the canvas at a layer. Outside the tall view the two layers are the
+// same transform, so this does nothing and old paint paths stay as they were.
+// dx, dy shift the layer in its own logical px (death shake, slam kick).
+function useLayer(name, dx, dy) {
+  if (!view.tall) return;
+  const m = view[name];
+  ctx.setTransform(m[0], 0, 0, m[1], m[2] + (dx || 0) * m[0], m[3] + (dy || 0) * m[1]);
+}
+
+// Fill the whole canvas with the current fillStyle: a wash, flash or dim.
+function fillCanvas() {
+  if (!view.tall) {
+    ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+    return;
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
+
 function initCanvasScale() {
   applyQaSafeShell();
   const dpr = window.devicePixelRatio || 1;
   const wrapper = document.getElementById('game-wrapper');
   const size = measureCanvasCssSize(wrapper, window.innerWidth, readViewportHeight());
   const cssW = size.cssW;
-  const cssH = size.cssH;
+  let cssH = size.cssH;
   canvasCssScale = cssW / GAME_CONFIG.CANVAS_W;
+  view.tall = false;
+  if (tallViewWanted()) {
+    const maxH = computeCanvasMaxHeight(readViewportHeight(), shellVerticalChrome(wrapper));
+    const tallH = Math.round(cssW * TALL_VIEW_RATIO);
+    if (!(maxH >= 1) || tallH <= maxH) {
+      view.tall = true;
+      cssH = tallH;
+    }
+  }
   canvas.style.width = cssW + 'px';
   canvas.style.height = cssH + 'px';
   canvas.width = Math.round(cssW * dpr);
-  canvas.height = Math.round(canvas.width / 3);
+  if (view.tall) {
+    canvas.height = Math.round(canvas.width * TALL_VIEW_RATIO);
+    const ws = canvas.width / TALL_VIEW_W;
+    const hs = canvas.width / GAME_CONFIG.CANVAS_W;
+    view.world = [ws, ws, 0, canvas.height - GAME_CONFIG.CANVAS_H * ws];
+    // The words band sits a little below the top edge, over open sky.
+    view.hud = [hs, hs, 0, Math.round((canvas.height - GAME_CONFIG.CANVAS_H * hs) * 0.3)];
+  } else {
+    canvas.height = Math.round(canvas.width / 3);
+    const sx = canvas.width / GAME_CONFIG.CANVAS_W;
+    const sy = canvas.height / GAME_CONFIG.CANVAS_H;
+    view.world = [sx, sy, 0, 0];
+    view.hud = [sx, sy, 0, 0];
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.scale(canvas.width / GAME_CONFIG.CANVAS_W, canvas.height / GAME_CONFIG.CANVAS_H);
+  ctx.setTransform(view.hud[0], 0, 0, view.hud[1], view.hud[2], view.hud[3]);
+}
+
+// The tall view depends on the mode, so a mode change or the end of boot
+// re-fits the canvas when the answer changed.
+function syncCanvasView() {
+  if (tallViewWanted() !== view.tall) initCanvasScale();
 }
 
 initCanvasScale();
@@ -261,6 +330,7 @@ function bootWhenReady(part) {
   if (!bootGate.assets || !bootGate.files || bootGate.started) return;
   bootGate.started = true;
   dino.y = GAME_CONFIG.CANVAS_H - dino.height;
+  syncCanvasView();
   initClouds();
   initHills();
   drawDino();

@@ -109,6 +109,30 @@ function getBackgroundColor(s) {
   return channelsToHex(mixChannels(hexChannels(day), hexChannels(NIGHT_SKY), t));
 }
 
+// How bright a colour reads, 0 (black) to 1 (white): WCAG relative luminance.
+function hexLuminance(hex) {
+  const ch = hexChannels(hex) || [255, 255, 255];
+  const lin = ch.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+// The ink for words drawn straight on the sky (score, combo, milestone label):
+// black or white. In Updated and Daily it is whichever stands out more from
+// the sky as it is painted this frame, so the score never goes white on a sky
+// that is still pale at the start of dusk. Classic keeps its original rule
+// (white from DAY_NIGHT_START on).
+function hudInk() {
+  if (!isUpdatedMode()) {
+    return scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  }
+  const sky = hexLuminance(getBackgroundColor(game.score));
+  // Contrast with white is 1.05 / (sky + 0.05); with black, (sky + 0.05) / 0.05.
+  return 1.05 / (sky + 0.05) > (sky + 0.05) / 0.05 ? '#ffffff' : '#000000';
+}
+
 // How much daylight is left: 1 by day, easing to 0 across twilight. Reduced
 // motion holds 1 until DAY_NIGHT_END, then snaps to 0.
 function daylight() {
@@ -234,7 +258,7 @@ function drawImpactFlash() {
   if (!(alpha > 0)) return;
   ctx.save();
   ctx.fillStyle = 'rgba(' + IMPACT_FLASH_RGB + ', ' + alpha.toFixed(3) + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.restore();
 }
 
@@ -342,6 +366,11 @@ function drawSkyGlowLayer() {
 }
 
 function drawBackground() {
+  if (view.tall) {
+    // The sky above the world band: the same colour the fade starts from.
+    ctx.fillStyle = getBackgroundColor(game.score);
+    fillCanvas();
+  }
   drawSkyBase();
 
   if (game.starsInitialised) {
@@ -349,6 +378,13 @@ function drawBackground() {
     ctx.globalAlpha = previousAlpha * starPaintAlpha();
     ctx.fillStyle = GAME_CONFIG.STAR_COLOR;
     game.stars.forEach((s) => ctx.fillRect(s.x, s.y, GAME_CONFIG.STAR_SIZE, GAME_CONFIG.STAR_SIZE));
+    if (view.tall) {
+      // The same stars again, one board higher, so the extra sky is not bare.
+      const up = GAME_CONFIG.CANVAS_H * 0.6;
+      game.stars.forEach((s) =>
+        ctx.fillRect(s.x, s.y - up, GAME_CONFIG.STAR_SIZE, GAME_CONFIG.STAR_SIZE)
+      );
+    }
     ctx.globalAlpha = previousAlpha;
   }
   drawSun();
@@ -503,7 +539,7 @@ function drawSkyTint() {
   const alpha = (Animations.milestoneFrames / GAME_CONFIG.MILESTONE_FRAMES) * skyTintPeakAlpha();
   ctx.save();
   ctx.fillStyle = 'rgba(' + cfg('SKY_TINT_COLOR_RGB') + ', ' + alpha.toFixed(3) + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.restore();
 }
 
@@ -1040,10 +1076,12 @@ function drawSingleObstacle(obstacle) {
   // Nearest-neighbor in game space still blends into the hill when the
   // canvas scale and the sprite's x are fractional. Snap the paint to whole
   // device pixels so the arms stay hard #535353. The hitbox is untouched.
-  const sx = canvas.width / GAME_CONFIG.CANVAS_W;
-  const sy = canvas.height / GAME_CONFIG.CANVAS_H;
-  const dx = Math.round(slot.x * sx);
-  const dy = Math.round(slot.y * sy);
+  const sx = view.tall ? view.world[0] : canvas.width / GAME_CONFIG.CANVAS_W;
+  const sy = view.tall ? view.world[1] : canvas.height / GAME_CONFIG.CANVAS_H;
+  const ox = view.tall ? view.world[2] : 0;
+  const oy = view.tall ? view.world[3] : 0;
+  const dx = Math.round(slot.x * sx + ox);
+  const dy = Math.round(slot.y * sy + oy);
   const dw = Math.max(1, Math.round(slot.w * sx));
   const dh = Math.max(1, Math.round(slot.h * sy));
   const previousSmoothing = ctx.imageSmoothingEnabled;
@@ -1054,7 +1092,7 @@ function drawSingleObstacle(obstacle) {
     ctx.drawImage(cactusSprite(), dx, dy, dw, dh);
   } finally {
     if (previousTransform) ctx.setTransform(previousTransform);
-    else ctx.setTransform(sx, 0, 0, sy, 0, 0);
+    else ctx.setTransform(sx, 0, 0, sy, ox, oy);
     ctx.imageSmoothingEnabled = previousSmoothing;
   }
 }
@@ -1935,7 +1973,7 @@ function scorePopScale(t) {
 }
 
 function paintHudScore() {
-  const color = scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  const color = hudInk();
   ctx.fillStyle = color;
   ctx.font = '20px ' + cfg('SCORE_FONT_FAMILY');
   ctx.textAlign = 'left';
@@ -1960,7 +1998,7 @@ function paintHudScore() {
 // Daily only, with a small pop on each new step (no pop under reduced motion).
 function drawCombo() {
   if (!isUpdatedMode() || !(game.combo >= 2)) return;
-  const color = scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  const color = hudInk();
   const x = GAME_CONFIG.CANVAS_W - GAME_CONFIG.SCORE_X_OFFSET;
   const y = GAME_CONFIG.SCORE_Y + 22;
   const pop = reducedMotion ? 0 : Math.max(0, game.comboPopFrames) / GAME_CONFIG.COMBO_POP_FRAMES;
@@ -2028,7 +2066,7 @@ function drawDeathFlash() {
   const alpha = (Animations.deathFlashFrames / cfg('DEATH_FLASH_FRAMES')) * deathFlashPeakAlpha();
   ctx.save();
   ctx.fillStyle = 'rgba(' + cfg('DEATH_FLASH_COLOR_RGB') + ', ' + alpha.toFixed(3) + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.restore();
 }
 
@@ -2098,7 +2136,7 @@ function drawIdleScreen() {
   // invite on the right edge of a wide window.
   const font = cfg('SCORE_FONT_FAMILY');
   ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.textAlign = 'center';
 
   ctx.fillStyle = 'white';
@@ -2176,12 +2214,14 @@ function drawDailyPreRunLine() {
 // can see which obstacle ended the run. No shake, no particles, no HUD (the
 // card shows the score).
 function drawDeathBackdrop() {
+  useLayer('world');
   drawBackground();
   drawHills();
   drawGround();
   drawClouds();
   drawObstacles();
   drawDino();
+  useLayer('hud');
 }
 
 // Game Over dims the last frame instead of hiding it. 0.6 black keeps the
@@ -2203,7 +2243,7 @@ function drawGameOverScreen() {
   // Repaint the scene every time, so the dim never stacks frame on frame.
   drawDeathBackdrop();
   ctx.fillStyle = 'rgba(0, 0, 0, ' + GAME_OVER_DIM_ALPHA + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.textAlign = 'center';
 
   if (isDailyMode()) {
@@ -2467,7 +2507,7 @@ function milestonePeakAlpha() {
 }
 
 function milestoneLabelFill() {
-  return scoreForNightSky(game.score) >= GAME_CONFIG.DAY_NIGHT_START ? '#ffffff' : '#000000';
+  return hudInk();
 }
 
 // Null once the Updated/Daily word has left. Classic always has a paint

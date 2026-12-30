@@ -13,6 +13,8 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.ctx = ctx;
   global.dino = dino;
   global.getBackgroundColor = getBackgroundColor;
+  global.hudInk = hudInk;
+  global.hexLuminance = hexLuminance;
   global.PALETTES = PALETTES;
   global.palette = palette;
   global.ERAS = ERAS;
@@ -161,6 +163,9 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.handleAction = handleAction;
   global.registerServiceWorker = registerServiceWorker;
   global.initCanvasScale = initCanvasScale;
+  global.view = view;
+  global.syncCanvasView = syncCanvasView;
+  global.TALL_VIEW_W = TALL_VIEW_W;
   global.handleResize = handleResize;
   global.computeCanvasCssWidth = computeCanvasCssWidth;
   global.measureCanvasCssWidth = measureCanvasCssWidth;
