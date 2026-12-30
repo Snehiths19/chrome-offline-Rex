@@ -814,6 +814,63 @@ describe('HUD score format (polish pass)', () => {
   });
 });
 
+describe('Score ink follows the sky', () => {
+  const inkContrast = (score) => {
+    game.score = score;
+    const sky = hexLuminance(getBackgroundColor(score));
+    const ink = hexLuminance(hudInk());
+    const hi = Math.max(sky, ink);
+    const lo = Math.min(sky, ink);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  it('keeps the score at 4.5:1 or better against the sky at every score in Updated and Daily', () => {
+    const orig = { mode: game.mode, score: game.score };
+    try {
+      for (const mode of [MODES.UPDATED, MODES.DAILY]) {
+        game.mode = mode;
+        for (let score = 0; score <= 1300; score++) {
+          const ratio = inkContrast(score);
+          assert(ratio >= 4.5, `${mode} score ${score}: contrast ${ratio.toFixed(2)}`);
+        }
+      }
+    } finally {
+      game.mode = orig.mode;
+      game.score = orig.score;
+    }
+  });
+
+  it('is black on the pale sky at the start of dusk and white by night', () => {
+    const orig = { mode: game.mode, score: game.score };
+    try {
+      game.mode = MODES.UPDATED;
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START + 1);
+      assertEquals(hudInk(), '#000000', 'the sky is still pale here');
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
+      assertEquals(hudInk(), '#ffffff');
+      game.score = 0;
+      assertEquals(hudInk(), '#000000');
+    } finally {
+      game.mode = orig.mode;
+      game.score = orig.score;
+    }
+  });
+
+  it('leaves Classic on its original rule: white from the start of dusk', () => {
+    const orig = { mode: game.mode, score: game.score };
+    try {
+      game.mode = MODES.CLASSIC;
+      game.score = GAME_CONFIG.DAY_NIGHT_START - 1;
+      assertEquals(hudInk(), '#000000');
+      game.score = GAME_CONFIG.DAY_NIGHT_START;
+      assertEquals(hudInk(), '#ffffff');
+    } finally {
+      game.mode = orig.mode;
+      game.score = orig.score;
+    }
+  });
+});
+
 describe('Game over screen (polish pass)', () => {
   it('score on game over screen is zero-padded without "Score:" prefix', () => {
     const calls = [];

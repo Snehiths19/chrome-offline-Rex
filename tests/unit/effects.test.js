@@ -4572,7 +4572,7 @@ describe('Quieter LEVEL label', () => {
       setQaFlag('night', false);
       game.milestoneText = 'LEVEL 5';
       game.mode = MODES.UPDATED;
-      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_START);
+      game.score = scoreAtLight(GAME_CONFIG.DAY_NIGHT_END);
       const updated = paintLabel(GAME_CONFIG.MILESTONE_FRAMES);
       assertEquals(updated.calls[0].fill, '#ffffff', 'Updated night word stays white');
       assertEquals(

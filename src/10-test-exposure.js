@@ -13,6 +13,8 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
   global.ctx = ctx;
   global.dino = dino;
   global.getBackgroundColor = getBackgroundColor;
+  global.hudInk = hudInk;
+  global.hexLuminance = hexLuminance;
   global.PALETTES = PALETTES;
   global.palette = palette;
   global.ERAS = ERAS;
