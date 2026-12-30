@@ -258,7 +258,7 @@ function drawImpactFlash() {
   if (!(alpha > 0)) return;
   ctx.save();
   ctx.fillStyle = 'rgba(' + IMPACT_FLASH_RGB + ', ' + alpha.toFixed(3) + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.restore();
 }
 
@@ -366,6 +366,11 @@ function drawSkyGlowLayer() {
 }
 
 function drawBackground() {
+  if (view.tall) {
+    // The sky above the world band: the same colour the fade starts from.
+    ctx.fillStyle = getBackgroundColor(game.score);
+    fillCanvas();
+  }
   drawSkyBase();
 
   if (game.starsInitialised) {
@@ -373,6 +378,13 @@ function drawBackground() {
     ctx.globalAlpha = previousAlpha * starPaintAlpha();
     ctx.fillStyle = GAME_CONFIG.STAR_COLOR;
     game.stars.forEach((s) => ctx.fillRect(s.x, s.y, GAME_CONFIG.STAR_SIZE, GAME_CONFIG.STAR_SIZE));
+    if (view.tall) {
+      // The same stars again, one board higher, so the extra sky is not bare.
+      const up = GAME_CONFIG.CANVAS_H * 0.6;
+      game.stars.forEach((s) =>
+        ctx.fillRect(s.x, s.y - up, GAME_CONFIG.STAR_SIZE, GAME_CONFIG.STAR_SIZE)
+      );
+    }
     ctx.globalAlpha = previousAlpha;
   }
   drawSun();
@@ -527,7 +539,7 @@ function drawSkyTint() {
   const alpha = (Animations.milestoneFrames / GAME_CONFIG.MILESTONE_FRAMES) * skyTintPeakAlpha();
   ctx.save();
   ctx.fillStyle = 'rgba(' + cfg('SKY_TINT_COLOR_RGB') + ', ' + alpha.toFixed(3) + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.restore();
 }
 
@@ -1064,10 +1076,12 @@ function drawSingleObstacle(obstacle) {
   // Nearest-neighbor in game space still blends into the hill when the
   // canvas scale and the sprite's x are fractional. Snap the paint to whole
   // device pixels so the arms stay hard #535353. The hitbox is untouched.
-  const sx = canvas.width / GAME_CONFIG.CANVAS_W;
-  const sy = canvas.height / GAME_CONFIG.CANVAS_H;
-  const dx = Math.round(slot.x * sx);
-  const dy = Math.round(slot.y * sy);
+  const sx = view.tall ? view.world[0] : canvas.width / GAME_CONFIG.CANVAS_W;
+  const sy = view.tall ? view.world[1] : canvas.height / GAME_CONFIG.CANVAS_H;
+  const ox = view.tall ? view.world[2] : 0;
+  const oy = view.tall ? view.world[3] : 0;
+  const dx = Math.round(slot.x * sx + ox);
+  const dy = Math.round(slot.y * sy + oy);
   const dw = Math.max(1, Math.round(slot.w * sx));
   const dh = Math.max(1, Math.round(slot.h * sy));
   const previousSmoothing = ctx.imageSmoothingEnabled;
@@ -1078,7 +1092,7 @@ function drawSingleObstacle(obstacle) {
     ctx.drawImage(cactusSprite(), dx, dy, dw, dh);
   } finally {
     if (previousTransform) ctx.setTransform(previousTransform);
-    else ctx.setTransform(sx, 0, 0, sy, 0, 0);
+    else ctx.setTransform(sx, 0, 0, sy, ox, oy);
     ctx.imageSmoothingEnabled = previousSmoothing;
   }
 }
@@ -2052,7 +2066,7 @@ function drawDeathFlash() {
   const alpha = (Animations.deathFlashFrames / cfg('DEATH_FLASH_FRAMES')) * deathFlashPeakAlpha();
   ctx.save();
   ctx.fillStyle = 'rgba(' + cfg('DEATH_FLASH_COLOR_RGB') + ', ' + alpha.toFixed(3) + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.restore();
 }
 
@@ -2122,7 +2136,7 @@ function drawIdleScreen() {
   // invite on the right edge of a wide window.
   const font = cfg('SCORE_FONT_FAMILY');
   ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.textAlign = 'center';
 
   ctx.fillStyle = 'white';
@@ -2200,12 +2214,14 @@ function drawDailyPreRunLine() {
 // can see which obstacle ended the run. No shake, no particles, no HUD (the
 // card shows the score).
 function drawDeathBackdrop() {
+  useLayer('world');
   drawBackground();
   drawHills();
   drawGround();
   drawClouds();
   drawObstacles();
   drawDino();
+  useLayer('hud');
 }
 
 // Game Over dims the last frame instead of hiding it. 0.6 black keeps the
@@ -2227,7 +2243,7 @@ function drawGameOverScreen() {
   // Repaint the scene every time, so the dim never stacks frame on frame.
   drawDeathBackdrop();
   ctx.fillStyle = 'rgba(0, 0, 0, ' + GAME_OVER_DIM_ALPHA + ')';
-  ctx.fillRect(0, 0, GAME_CONFIG.CANVAS_W, GAME_CONFIG.CANVAS_H);
+  fillCanvas();
   ctx.textAlign = 'center';
 
   if (isDailyMode()) {

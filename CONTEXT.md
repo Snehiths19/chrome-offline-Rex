@@ -238,6 +238,9 @@ _Avoid_: PWA cache, app cache
 **Phone play area** — on a phone held upright, the canvas sits in the middle of the screen and a full-width jump button sits at the bottom under the thumb. The empty page below the canvas is a **tap zone**: a touch there works like tapping the canvas (jump, start, restart). Buttons keep their own taps. The canvas stays 3:1, so upright it is limited by the screen width.
 _Avoid_: portrait mode (that is the phone's orientation, not a game mode)
 
+**Tall view** (preview, not live until the owner picks keep) — in Updated and Daily on a touch phone held upright, the canvas is twice as tall (3:2). The world is painted a quarter larger with the ground on the bottom edge, so the left 480px of the 600px road is in view, and the extra height is more sky. Canvas words (score, Game Over) keep their size and sit in a band near the top. It is paint only: two paint layers, `world` and `hud` (`view`, `useLayer()` in `src/03-assets.js`), and nothing in the sim reads it, so the course, hitboxes and score are the same with it on or off. The cost is warning distance: an obstacle comes into view 430px ahead of Rex instead of 550px. Classic, desktop and a phone on its side keep the 3:1 canvas.
+_Avoid_: zoom mode, portrait mode
+
 **Game Over backdrop** — the run's last frame (sky, hills, ground, clouds, obstacles, the dino), held still and dimmed with 0.6 black under the Game Over card, so the player can see what ended the run. Repainted on every frame of the card so the dim never stacks. The dim keeps white score text above 4.5:1 contrast even over the white day sky. Same in every mode.
 _Avoid_: death overlay, blackout
 

@@ -2526,3 +2526,110 @@ describe('Anonymous play count (PC1)', () => {
     assert(worker.includes("'https://" + PLAY_COUNT_HOST + "'"), 'the store takes the live site');
   });
 });
+
+describe('Tall view on an upright phone (preview)', () => {
+  const UPRIGHT_PHONE = '(hover: none) and (pointer: coarse) and (orientation: portrait)';
+  const withUprightPhone = (on, fn) => {
+    const orig = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (q) => ({ matches: on && q === UPRIGHT_PHONE, addEventListener: () => {} }),
+    });
+    const origMode = game.mode;
+    try {
+      fn();
+    } finally {
+      delete window.matchMedia;
+      if (orig) Object.defineProperty(window, 'matchMedia', orig);
+      game.mode = origMode;
+      initCanvasScale();
+    }
+  };
+
+  it('is on for Updated and Daily on an upright touch phone, with a canvas twice as tall', () => {
+    // A desktop-sized browser has no room for the tall canvas; the smoke test
+    // checks it at real phone sizes.
+    if (!IN_NODE) return;
+    withUprightPhone(true, () => {
+      for (const mode of [MODES.UPDATED, MODES.DAILY]) {
+        game.mode = mode;
+        initCanvasScale();
+        assert(view.tall, mode + ' gets the tall view');
+        assertEquals(canvas.height, Math.round((canvas.width * 2) / 3));
+        assertEquals(view.world[0], canvas.width / TALL_VIEW_W, 'the world is drawn larger');
+        assertEquals(
+          Math.round(view.world[3] + GAME_CONFIG.CANVAS_H * view.world[1]),
+          canvas.height,
+          'the ground band ends on the bottom edge'
+        );
+        assertEquals(view.hud[0], canvas.width / GAME_CONFIG.CANVAS_W, 'words keep their size');
+      }
+    });
+  });
+
+  it('never applies to Classic, a desktop or a phone on its side', () => {
+    withUprightPhone(true, () => {
+      game.mode = MODES.CLASSIC;
+      initCanvasScale();
+      assert(!view.tall, 'Classic keeps the 3:1 canvas');
+      assertEquals(canvas.height, Math.round(canvas.width / 3));
+    });
+    withUprightPhone(false, () => {
+      game.mode = MODES.UPDATED;
+      initCanvasScale();
+      assert(!view.tall, 'no tall view without an upright touch phone');
+      assertEquals(view.world[0], view.hud[0], 'one transform for everything');
+      assertEquals(view.world[3], 0);
+    });
+  });
+
+  it('a mode change re-fits the canvas only when the answer changed', () => {
+    // A desktop-sized browser has no room for the tall canvas; the smoke test
+    // checks it at real phone sizes.
+    if (!IN_NODE) return;
+    withUprightPhone(true, () => {
+      game.mode = MODES.UPDATED;
+      syncCanvasView();
+      assert(view.tall);
+      game.mode = MODES.CLASSIC;
+      syncCanvasView();
+      assert(!view.tall);
+    });
+  });
+
+  it('does not change a run: same obstacles and score with the view on or off', () => {
+    // A desktop-sized browser has no room for the tall canvas; the smoke test
+    // checks it at real phone sizes.
+    if (!IN_NODE) return;
+    const play = () => {
+      resetGame();
+      game.rng = mulberry32(12345);
+      game.state = STATE.RUNNING;
+      const seen = [];
+      for (let i = 0; i < 600 && game.state === STATE.RUNNING; i++) {
+        const o = game.obstacles[0];
+        if (o && o.x < 140 && !dino.isJumping) jump();
+        const before = game.obstacles.length;
+        runSimFrame();
+        if (game.obstacles.length > before) seen.push(i + ':' + game.obstacles.at(-1).type);
+      }
+      const out = seen.join(',') + '|' + game.score + '|' + game.state;
+      resetGame();
+      return out;
+    };
+    let tall = '';
+    let flat = '';
+    withUprightPhone(true, () => {
+      game.mode = MODES.UPDATED;
+      tall = play();
+      assert(view.tall);
+    });
+    withUprightPhone(false, () => {
+      game.mode = MODES.UPDATED;
+      flat = play();
+      assert(!view.tall);
+    });
+    assertEquals(tall, flat);
+  });
+});

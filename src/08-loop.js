@@ -12,6 +12,7 @@ function setPageBackground(color) {
 }
 
 function resetGame() {
+  syncCanvasView();
   const restartAfterDeath = game.state === STATE.DEAD;
   // Drop any hitch that piled up on the previous run so the first frames
   // of this one are not a catch-up burst.
@@ -191,6 +192,8 @@ function drawDead() {
       Math.sin(Animations.deathShakeFrames * deathShakeFreq()) * deathShakeAmplitude(),
       0
     );
+    const shakeX = Math.sin(Animations.deathShakeFrames * deathShakeFreq()) * deathShakeAmplitude();
+    useLayer('world', shakeX, 0);
     drawBackground();
     drawHills();
     drawGround();
@@ -198,8 +201,10 @@ function drawDead() {
     drawObstacles();
     Particles.draw();
     drawDino();
+    useLayer('hud', shakeX, 0);
     drawScore();
     ctx.restore();
+    useLayer('hud');
     drawDeathFlash(); // white flash drawn outside the shake transform so it stays canvas-aligned
   } else {
     drawGameOverScreen();
@@ -213,12 +218,14 @@ function updateIdle() {
 }
 
 function drawIdle() {
+  useLayer('world');
   drawBackground();
   setPageBackground(getBackgroundColor(game.score));
   drawHills();
   drawGround();
   drawClouds();
   drawDino();
+  useLayer('hud');
   drawIdleScreen();
 }
 
@@ -233,12 +240,14 @@ function updateWaiting() {
 }
 
 function drawWaiting() {
+  useLayer('world');
   drawBackground();
   setPageBackground(getBackgroundColor(game.score));
   drawHills();
   drawGround();
   drawClouds();
   drawDino();
+  useLayer('hud');
   drawScore();
   drawGetReadyOverlay();
 }
@@ -608,6 +617,7 @@ function endRun(cause) {
 }
 
 function drawRunning() {
+  useLayer('world');
   drawBackground();
   setPageBackground(getBackgroundColor(game.score));
   // The slam kick moves the world under a fixed sky and score (M2).
@@ -615,6 +625,7 @@ function drawRunning() {
   if (kick) {
     ctx.save();
     ctx.translate(0, kick);
+    useLayer('world', 0, kick);
   }
   runFeatureDraws('background'); // drawHills, drawClouds, drawSpeedLines
   drawGround();
@@ -622,6 +633,7 @@ function drawRunning() {
   runFeatureDraws('foreground'); // Particles.draw
   drawDino();
   if (kick) ctx.restore();
+  useLayer('hud');
   drawScore();
   drawCombo();
   runFeatureDraws('overlay'); // drawSkyTint

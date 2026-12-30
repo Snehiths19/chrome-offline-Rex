@@ -162,8 +162,13 @@ async function playOnDevice(browser, base, vp) {
   if (vp.portrait) {
     check('turn-sideways hint shows on a first portrait visit', hintVisible);
     check(
-      'portrait canvas sits below the top third of the screen',
-      canvasBox.y > size.height / 4,
+      'portrait canvas sits in the middle of the screen, clear of the top row',
+      canvasBox.y > size.height / 8 && canvasBox.y + canvasBox.height / 2 > size.height / 4,
+      JSON.stringify(canvasBox)
+    );
+    check(
+      'an upright phone gets the tall view outside Classic',
+      await page.evaluate(() => view.tall === (game.mode !== 'classic')),
       JSON.stringify(canvasBox)
     );
     check(
